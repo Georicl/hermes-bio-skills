@@ -1,0 +1,15 @@
+# OS
+.DS_Store
+.AppleDouble
+._*
+
+# IDE
+.idea/
+
+# Misc
+tmm.pl
+GEMINI.md
+.Rhistory
+
+# Exclude all SKILL_structure.md recursively
+**/SKILL_structure.md
