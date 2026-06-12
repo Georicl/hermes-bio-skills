@@ -110,7 +110,40 @@ scale_color_viridis_d(option = "D")   # discrete
 scale_fill_viridis_c(option = "plasma") # continuous
 ```
 
-### 4.2 Continuous (numeric values)
+### 4.3 ggsci — Scientific Journal Palettes
+
+The `ggsci` package provides palettes inspired by scientific journals (Nature, Lancet, AAAS, etc.). Install with `install.packages("ggsci")`.
+
+```r
+library(ggsci)
+
+# Discrete palettes — journal-inspired
+scale_color_nejm()         # Nature Medicine blue
+scale_color_lancet()       # Lancet red
+scale_color_aaas()         # AAAS/Science blue
+scale_color_jco()          # JCO (Journal of Clinical Oncology)
+scale_color_futurama()     # Futurama blue
+scale_color_startrek()     # Star Trek uniform
+scale_color_simpsons()     # Simpsons yellow
+
+# Continuous palettes
+scale_color_material(c("red", "blue"))  # Material Design
+scale_fill_material(c("purple", "green"))
+
+# Apply globally without rewriting scale_*() each time
+scale_color_nejm()    # replaces scale_color_manual with NEJM palette
+```
+
+Common journal palette assignments:
+
+| Journal | Palette |
+|---------|---------|
+| Nature | `scale_color_nejm()` |
+| Lancet | `scale_color_lancet()` |
+| Science | `scale_color_aaas()` |
+| JCO / JCI | `scale_color_jco()` |
+
+### 4.3 Continuous (numeric values)
 
 ```r
 scale_color_gradient(low = "#E41A1C", high = "#377EB8")
@@ -121,7 +154,7 @@ scale_color_gradientn(colors = rev(brewer.pal(11, "RdBu")))
 scale_color_viridis_c(option = "plasma", begin = 0, end = 1)
 ```
 
-### 4.3 Date / Time
+### 4.4 Date / Time
 
 ```r
 scale_x_date(date_breaks = "2 weeks", date_labels = "%m/%d")
@@ -159,6 +192,49 @@ expression(paste(italic(R)^2, " = ", 0.95))
 ---
 
 ## 6. theme_*() — Figure Styling
+
+### 6.0 cowplot — Publication-Ready Theme
+
+The `cowplot` package (`install.packages("cowplot")`) provides a clean, minimal theme optimized for publications and multi-panel figures.
+
+```r
+library(cowplot)
+
+# Replace any theme with this one-liner
+theme_set(cowplot::theme_cowplot(font_size = 10, font_family = "Arial"))
+
+# Common variants
+theme_cowplot(font_size = 10)          # default, clean
+theme_cowplot(font_size = 10, rel_small = 8)   # smaller labels
+theme_cowplot(font_size = 10, rel_large = 14)  # larger title
+
+# Available in theme_cowplot:
+#   - White background
+#   - Grey grid lines (subtle, toggleable)
+#   - No border around panel
+#   - Sans-serif Arial font
+#   - Proper spacing for multi-panel (plot_grid compatibility)
+```
+
+**Combine with other customizations:**
+
+```r
+library(cowplot)
+
+p <- ggplot(df, aes(x = log2FC, y = -log10(PValue), color = Sig)) +
+  geom_point(size = 1.5, alpha = 0.6) +
+  geom_hline(yintercept = 1.3, linetype = "dashed", color = "grey40") +
+  scale_color_nejm() +
+  labs(x = expression(log[2] ~ Fold ~ Change),
+       y = expression(-log[10] ~ PValue)) +
+  theme_cowplot(font_size = 10) +           # base cowplot theme
+  theme(legend.position = c(0.92, 0.85),   # then layer custom tweaks on top
+        aspect.ratio = 1)
+
+# Multi-panel with plot_grid (cowplot's grid arrange)
+plot_grid(p1, p2, p3, labels = c("A", "B", "C"), nrow = 1)
+ggsave("fig_combined.pdf", width = 15.92, height = 6, unit = "cm")
+```
 
 ### 6.1 Base themes
 
@@ -251,11 +327,11 @@ coord_fixed(ratio = 1)                     # 1:1 aspect ratio
 
 ```r
 # Vector + raster pair — submit both
-ggsave("fig.pdf", width = 15.92, height = 10, unit = "cm")
-ggsave("fig.tiff", width = 15.92, height = 10, unit = "cm", dpi = 300)
+ggsave("fig.pdf", width = 15.92, height = 16, unit = "cm")
+ggsave("fig.tiff", width = 15.92, height = 16, unit = "cm", dpi = 300)
 
 # Override device
-ggsave("fig.pdf", device = cairo_pdf, width = 15.92, height = 10, unit = "cm")
+ggsave("fig.pdf", device = cairo_pdf, width = 15.92, height = 16, unit = "cm")
 ```
 
 Journal dimensions (width in cm):
@@ -294,8 +370,8 @@ ggplot(df, aes(x = log2FC, y = -log10(PValue), color = Sig)) +
     aspect.ratio = 1
   )
 
-ggsave("fig.pdf", width = 15.92, height = 10, unit = "cm")
-ggsave("fig.tiff", width = 15.92, height = 10, unit = "cm", dpi = 300)
+ggsave("fig.pdf", width = 15.92, height = 12, unit = "cm")
+ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
 ```
 
 ### 11.2 Grouped Bar + Error Bars
@@ -355,3 +431,70 @@ library(dplyr)
 df_z <- df %>% group_by(gene) %>% mutate(z = scale(value))
 df_sum <- df %>% group_by(group) %>% summarize(mean = mean(value), sd = sd(value), .groups = "drop")
 ```
+
+---
+
+## 13. Patchwork — Multi-Panel Figure Assembly
+
+The `patchwork` package (`install.packages("patchwork")`) assembles multiple ggplot2 plots into one figure using intuitive operators. Simpler and more readable than `gridExtra::grid.arrange()`.
+
+```r
+library(patchwork)
+
+# Basic: glue two plots side by side
+p1 + p2
+
+# Stack vertically
+p1 / p2
+
+# Combine with annotations
+p1 + p2 + plot_annotation(
+  title = "Title",
+  subtitle = "Subtitle",
+  caption = "**",   # bold for significance
+  theme = theme_cowplot(font_size = 10)
+)
+
+# Arrange with explicit layout
+p1 | (p2 / p3)          # p2 above p3, to the right of p1
+(p1 | p2 | p3) / p4     # 3 on top, 1 on bottom
+
+# Add panel labels (A, B, C...)
+p1 + p2 + p3 + plot_annotation(tag_levels = "A")
+
+# Add shared legend
+p1 + p2 + plot_layout(guides = "collect")
+
+# Control widths / heights explicitly
+p1 | p2 | p3 + plot_layout(widths = c(1, 1, 1.5))   # third panel wider
+
+# Nested layout
+wrap_plots(list(p1, p2, p3, p4), byrow = TRUE, ncol = 2)
+```
+
+**Common use with cowplot:**
+
+```r
+library(cowplot)
+library(patchwork)
+
+p1 <- ggplot(df1, aes(x, y)) + geom_point() + theme_cowplot(font_size = 10)
+p2 <- ggplot(df2, aes(x, y)) + geom_col() + theme_cowplot(font_size = 10)
+
+combined <- p1 + p2 +
+  plot_annotation(tag_levels = "A") &
+  theme_cowplot(font_size = 10)
+
+ggsave("fig_combined.pdf", combined, width = 15.92, height = 8, unit = "cm")
+ggsave("fig_combined.tiff", combined, width = 15.92, height = 8, unit = "cm", dpi = 300)
+```
+
+**Operator reference:**
+
+| Operator | Layout |
+|----------|--------|
+| `p1 + p2` | Side by side (same row) |
+| `p1 / p2` | Stacked (p1 above p2) |
+| `p1 \| p2` | Side by side (alias for `+`) |
+| `(p1 \| p2) / p3` | Grouped: p1 and p2 share a row, p3 below |
+| `plot_spacer()` | Empty placeholder slot |

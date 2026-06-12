@@ -1,14 +1,13 @@
 ---
 name: r-ggplot2
-description: R ggplot2 based data visualization for publication-level figures. Supports dynamic plot generation for any chart type and pre-built specialized plots (heatmap, volcano, PCA, GO enrichment).
-category: data-viz
+description: R ggplot2 based data visualization for publication-level figures. Supports dynamic plot generation for any chart type and pre-built specialized plots (heatmap, volcano).
 ---
 
 # r-ggplot2 — R Data Visualization Skill
 
 ## Overview
 
-This skill generates publication-ready figures using R ggplot2. Load this skill when you need to visualize any type of data plot in R. For specialized plot types (heatmap, volcano, PCA, GO enrichment), you can optionally load the corresponding sub-skill directly, or let this skill handle it generically.
+This skill generates publication-ready figures using R ggplot2. Load this skill when you need to visualize any type of data plot in R. For specialized plot types (heatmap, volcano), you can optionally load the corresponding sub-skill directly, or let this skill handle it generically.
 
 ## Quick Start
 
@@ -29,8 +28,6 @@ skill_view(name="r-ggplot2/references/ggplot2-commands")
 ```
 skill_view(name="r-ggplot2/heatmap")
 skill_view(name="r-ggplot2/volcano")
-skill_view(name="r-ggplot2/pca")
-skill_view(name="r-ggplot2/go-enrichment")
 ```
 
 ## Workflow
@@ -44,7 +41,7 @@ Ask the user:
 
 ### Step 2 — Check for pre-built sub-skill
 
-If the user explicitly requested one of the pre-built types (heatmap, volcano, PCA, GO enrichment), offer to load the corresponding sub-skill for more detailed, publication-grade guidance.
+If the user explicitly requested one of the pre-built types (heatmap, volcano), offer to load the corresponding sub-skill for more detailed, publication-grade guidance.
 
 Otherwise, proceed with dynamic generation.
 
@@ -129,8 +126,6 @@ This skill handles any ggplot2-supported plot type. Common ones:
 | Violin | `geom_violin()` | Distribution with density |
 | Heatmap | `geom_tile()` | Matrix data, gene expression |
 | Volcano | `geom_point()` + annotation | DEG visualization |
-| PCA | `geom_point()` + ellipse | Dimensionality reduction |
-| GO Enrichment | `geom_point()` / `geom_col()` | Functional enrichment |
 | Density | `geom_density()` / `geom_density_2d()` | Distribution |
 | Ribbon/Area | `geom_ribbon()` | Confidence intervals |
 

@@ -1,5 +1,5 @@
 ---
-name: r-ggplot2/volcano
+name: volcano
 description: >
   Use when generating differential expression volcano plots (DEG visualization) from RNA-seq
   or similar omics data. Produces publication-ready figures with significance (P-value /
@@ -7,8 +7,8 @@ description: >
 category: data-viz
 metadata:
   hermes:
-    tags: [bioinformatics, differential-expression, volcano-plot, ggplot2, r]
-    related_skills: [r-ggplot2, custom-base-heatmap]
+    tags: [differential-expression, volcano-plot, ggplot2, r]
+    related_skills: [r-ggplot2]
 ---
 
 # r-ggplot2/volcano — Volcano Plot Skill
@@ -99,8 +99,8 @@ p <- p +
 ### Step 4 — Export
 
 ```r
-ggsave("fig.pdf", width = 15.92, height = 10, unit = "cm")
-ggsave("fig.tiff", width = 15.92, height = 10, unit = "cm", dpi = 300)
+ggsave("fig.pdf", width = 15.92, height = 12, unit = "cm")
+ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
 ```
 
 ---
@@ -153,8 +153,8 @@ p <- ggplot(df, aes(x = log2FC, y = neglog10p, color = Sig)) +
   )
 
 # 4. Export
-ggsave("fig.pdf", width = 15.92, height = 10, unit = "cm")
-ggsave("fig.tiff", width = 15.92, height = 10, unit = "cm", dpi = 300)
+ggsave("fig.pdf", width = 15.92, height = 12, unit = "cm")
+ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
 ```
 
 ---
