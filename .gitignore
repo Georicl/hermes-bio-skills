@@ -11,5 +11,8 @@ tmm.pl
 GEMINI.md
 .Rhistory
 
+# Qoder
+.qoder/
+
 # Exclude all SKILL_structure.md recursively
 **/SKILL_structure.md
