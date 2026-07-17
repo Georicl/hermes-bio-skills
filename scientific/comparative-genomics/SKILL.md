@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [comparative-genomics, orthofinder, cafe, mcscanx, synteny, gene-family, ortholog]
-    related_skills: [biopython, busco-assessment, phylogenetics, polars]
+    related_skills: [biopython, busco-assessment, phylogenetics, polars, sequence-alignment]
 ---
 
 # Comparative Genomics: Orthologs, Gene Families & Synteny
