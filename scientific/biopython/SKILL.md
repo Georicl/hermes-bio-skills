@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [biopython, sequence, fasta, genbank, ncbi, blast, aquatic-genomics]
-    related_skills: [pysam, phylogenetics, bulk-rnaseq, scikit-bio]
+    related_skills: [pysam, phylogenetics, bulk-rnaseq, scikit-bio, comparative-genomics, metagenomics, busco-assessment]
 ---
 
 # BioPython: 生物序列数据处理与同源搜索
@@ -295,7 +295,7 @@ makeblastdb = NcbimakeblastdbCommandline(
 )
 makeblastdb()
 
-# 4. 对虾转录本进行 BLASTX 比对
+# 4. 对转录本进行 BLASTX 比对
 blastx = NcbiblastxCommandline(
     query="shrimp_transcripts.fasta",
     db="zebrafish_ref_db",

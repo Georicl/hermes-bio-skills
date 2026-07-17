@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [scikit-learn, machine-learning, genomics, classification, clustering, python]
-    related_skills: [polars, seaborn, matplotlib, pydeseq2]
+    related_skills: [polars, seaborn, matplotlib, pydeseq2, population-genetics]
 ---
 
 # scikit-learn — Machine Learning for Genomics

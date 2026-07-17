@@ -12,14 +12,14 @@ license: MIT
 metadata:
   hermes:
     tags: [scikit-bio, diversity, beta-diversity, ordination, permanova, aquatic-ecology, edna]
-    related_skills: [biopython, phylogenetics, polars, seaborn, matplotlib]
+    related_skills: [biopython, phylogenetics, polars, seaborn, matplotlib, metagenomics]
 ---
 
 # scikit-bio: Aquatic Community Diversity & Statistical Analysis
 
 ## Overview
 
-scikit-bio 提供生态学多样性分析的完整工具链，适用于水生生物群落的 Alpha/Beta 多样性计算、排序和统计检验。
+scikit-bio 提供生态学多样性分析的完整工具链，适用于生物群落的 Alpha/Beta 多样性计算、排序和统计检验。
 
 | 分析类型 | 方法 | 核心函数 |
 |---------|------|---------|

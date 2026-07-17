@@ -12,7 +12,7 @@ license: MIT
 metadata:
   hermes:
     tags: [phylogenetics, molecular-barcoding, tree-building, aquatic-biology, species-delimitation]
-    related_skills: [biopython, etetoolkit, scikit-bio]
+    related_skills: [biopython, etetoolkit, scikit-bio, metagenomics, comparative-genomics]
 ---
 
 # Phylogenetics: Aquatic Organism Tree Building & Species Delimitation
