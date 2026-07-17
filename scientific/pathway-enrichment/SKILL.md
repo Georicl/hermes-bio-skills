@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [enrichment, gsea, ora, go, kegg, reactome, aquatic-biology, non-model-organism]
-    related_skills: [pydeseq2, bulk-rnaseq, biopython, polars, seaborn, matplotlib]
+    related_skills: [pydeseq2, bulk-rnaseq, biopython, polars, seaborn, matplotlib, functional-annotation]
 ---
 
 # Pathway Enrichment Analysis

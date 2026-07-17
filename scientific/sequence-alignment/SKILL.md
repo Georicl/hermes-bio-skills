@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [sequence-alignment, mafft, muscle, trimal, gblocks, msa, phylogenomics]
-    related_skills: [phylogenetics, biopython, comparative-genomics, busco-assessment]
+    related_skills: [phylogenetics, biopython, comparative-genomics, busco-assessment, transcriptome-assembly]
 ---
 
 # Sequence Alignment: MSA Construction & Trimming

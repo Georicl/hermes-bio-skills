@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [rna-seq, bulk-rnaseq, pipeline, orchestrator, aquatic-biology, non-model-organism]
-    related_skills: [pydeseq2, pathway-enrichment, pysam, biopython, polars, seaborn, matplotlib]
+    related_skills: [pydeseq2, pathway-enrichment, pysam, biopython, polars, seaborn, matplotlib, transcriptome-assembly, functional-annotation]
 ---
 
 # Bulk RNA-seq Pipeline

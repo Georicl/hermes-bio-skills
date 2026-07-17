@@ -12,7 +12,7 @@ license: MIT
 metadata:
   hermes:
     tags: [busco, assembly-quality, completeness, benchmarking, genome, transcriptome]
-    related_skills: [comparative-genomics, biopython, polars, sequence-alignment]
+    related_skills: [comparative-genomics, biopython, polars, sequence-alignment, transcriptome-assembly]
 ---
 
 # BUSCO: Assembly & Annotation Completeness Assessment
