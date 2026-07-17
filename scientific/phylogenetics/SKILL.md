@@ -52,15 +52,23 @@ metadata:
 
 ## Installation
 
+### Conda 环境（推荐）
+
 ```bash
-# Python 核心库
+mamba create -n phylogenetics -y \
+  -c bioconda -c conda-forge \
+  biopython ete3 \
+  mafft muscle iqtree raxml-ng mrbayes modeltest-ng
+mamba activate phylogenetics
+```
+
+> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
+
+### 备选：仅 pip 环境
+
+```bash
 pip install biopython ete3
-
-# 外部工具（推荐 conda 安装）
-conda install -c bioconda mafft muscle iqtree raxml-ng mrbayes
-
-# 可选：ModelTest-NG（替代 ModelFinder）
-conda install -c bioconda modeltest-ng
+# 外部工具（MAFFT、IQ-TREE、RAxML、MrBayes）需另行安装（apt/homebrew/brew）
 ```
 
 **注意事项：**

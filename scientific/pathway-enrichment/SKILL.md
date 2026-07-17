@@ -380,18 +380,24 @@ result_with_bg = gp_client.profile(
 
 ## Installation
 
+### Conda 环境（推荐）
+
 ```bash
-# 核心依赖
-pip install gseapy gprofiler-official polars
+mamba create -n pathway-enrichment -y \
+  -c bioconda -c conda-forge \
+  gseapy gprofiler-official polars \
+  biopython eggnog-mapper \
+  seaborn matplotlib
+mamba activate pathway-enrichment
+```
 
-# 可选：用于 gene ID 映射
-pip install biopython  # BLAST 解析
+> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
 
-# 可选：eggNOG-mapper（通常通过 conda 安装）
-mamba install -c bioconda eggnog-mapper
+### 备选：仅 pip 环境
 
-# 可选：可视化
-pip install seaborn matplotlib
+```bash
+pip install gseapy gprofiler-official polars biopython seaborn matplotlib
+# eggNOG-mapper 需另行安装：https://eggnogdb.embl.de/#/restful
 ```
 
 ## Gene Set Libraries

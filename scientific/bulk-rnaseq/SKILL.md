@@ -97,26 +97,37 @@ flowchart TD
 
 ## Installation
 
-### Bioconda (上游生物信息学工具)
+### Conda 环境（统一安装）
 
 ```bash
-# 创建 conda 环境
+# 创建 conda 环境，bioconda + conda-forge 统一管理所有依赖
 mamba create -n bulk-rnaseq -y \
+  -c bioconda -c conda-forge \
   fastqc multiqc fastp trim-galore \
   star salmon \
   samtools \
   nextflow nf-core \
-  trinity busco cd-hit
+  trinity busco cd-hit \
+  pydeseq2 gseapy polars pandas \
+  seaborn matplotlib biopython pysam
 
 # 激活环境
 mamba activate bulk-rnaseq
 ```
 
-### Pip (Python 胶水层 + 下游分析)
+> **为什么不混用 pip？** 在同一环境中混用 conda 和 pip 容易导致依赖冲突（尤其是 numpy/scipy 等 C 扩展库版本不一致）。所有依赖统一通过 bioconda + conda-forge 安装，保证环境一致性。
+
+### 备选：仅 pip 环境（无 conda 时）
+
+当环境不支持 conda 时，仅安装 Python 胶水层：
 
 ```bash
+python -m venv bulk-rnaseq-env
+source bulk-rnaseq-env/bin/activate
 pip install pydeseq2 gseapy polars pandas seaborn matplotlib biopython pysam
 ```
+
+上游生物信息学工具（STAR、Salmon、FastQC 等）需另行安装（apt/homebrew/brew）。
 
 ### nf-core/rnaseq (Path A)
 
