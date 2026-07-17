@@ -189,7 +189,7 @@ tree = Phylo.read("coi_iqtree.treefile", "newick")
 print(f"终端节点数: {len(tree.get_terminals())}")
 print(f"内部节点数: {len(tree.get_nonterminals())}")
 
-# 设置外群（以指定的水生分类单元为外群进行重根）
+# 设置外群并重根
 # 例如以外群物种 Outgroup_species 重根
 outgroup = tree.find_any(name="Outgroup_species")
 tree.set_outgroup(outgroup)

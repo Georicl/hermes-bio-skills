@@ -16,7 +16,7 @@ metadata:
     related_skills: [pydeseq2, bulk-rnaseq, biopython, polars, seaborn, matplotlib]
 ---
 
-# Pathway Enrichment Analysis (水生生物功能富集)
+# Pathway Enrichment Analysis
 
 ## Overview
 
@@ -59,7 +59,7 @@ metadata:
     └── ssGSEA → gseapy.ssgsea()
 ```
 
-### Gene ID Mapping Strategy (非模式生物核心)
+### Gene ID Mapping Strategy
 
 水生生物研究中，多数物种缺乏直接数据库支持。以下是按物种类型分类的映射策略：
 
@@ -305,7 +305,7 @@ def write_custom_gmt(
             f.write(line + "\n")
     print(f"Custom GMT: {len(gene_sets)} 通路写入 {output_path}")
 
-# 示例：水生生物常见应激通路
+# 自定义应激通路示例
 aquatic_stress_pathways = {
     "hypoxia_response": [
         "hif1a", "hif2a", "epo", "vegfa", "bnip3", "ldha", "pdk1",
@@ -452,7 +452,7 @@ pip install gseapy gprofiler-official polars biopython seaborn matplotlib
 - [ ] 处理组与对照组间已知差异通路确实有分值差异
 - [ ] 热图聚类与实验设计一致
 
-### 非模式生物专项
+### 映射与注释专项
 
 - [ ] 映射率记录在案（如"65% of query genes mapped to zebrafish"）
 - [ ] 使用了正确的 BUSCO/eggNOG lineage

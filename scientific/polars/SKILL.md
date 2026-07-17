@@ -16,7 +16,7 @@ metadata:
     related_skills: [pydeseq2, bulk-rnaseq, pathway-enrichment, scikit-learn, seaborn, matplotlib]
 ---
 
-# Polars 高性能数据表处理 (水生生物多组学)
+# Polars 高性能数据表处理
 
 ## Overview
 
@@ -375,7 +375,7 @@ csv_to_parquet("counts_matrix.csv", "counts_matrix.parquet")
 csv_to_parquet("gene_annotation.tsv", "gene_annotation.parquet", separator="\t")
 ```
 
-### Pattern 6: 水生生物特有场景
+### Pattern 6: BUSCO 结果汇总与 Salmon 批量导入
 
 ```python
 # ========== BUSCO 结果汇总 ==========

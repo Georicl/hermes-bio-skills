@@ -219,7 +219,7 @@ import matplotlib.pyplot as plt
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
-# 采样站位坐标（示例：中国沿海鱼类采样点）
+# 采样站位坐标
 stations = {
     "渤海": (119.5, 38.5),
     "黄海": (122.0, 35.0),

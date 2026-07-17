@@ -267,8 +267,7 @@ sig_pl = results_pl.filter(
 )
 sig_pl.write_csv("dea_significant_polars.csv")
 
-# 输出非模式物种基因 ID 的结果
-# 注意：基因 ID 保持原样（如 TRINITY_DN12345_c0_g1），不做转换
+# 基因 ID 保持原样输出（如 TRINITY_DN12345_c0_g1）
 print(f"结果中基因 ID 示例: {list(results_df.index[:5])}")
 print(f"padj 为 NaN 的基因数: {results_df['padj'].isna().sum()}")
 # NaN 通常因为低表达被独立过滤，属于正常现象

@@ -104,16 +104,16 @@ from ete3 import Tree, NodeStyle, TreeStyle, TextFace, AttrFace
 
 t = Tree("fish_phylogeny.treefile", format=1)
 
-# 分类学映射表（水生生物常见类群）
+# 分类学着色映射
 taxon_colors = {
-    "Actinopterygii": "#1f77b4",   # 辐鳍鱼类 - 蓝色
-    "Chondrichthyes":  "#ff7f0e",   # 软骨鱼类 - 橙色
-    "Crustacea":       "#2ca02c",   # 甲壳类 - 绿色
-    "Mollusca":        "#d62728",   # 软体动物 - 红色
-    "Cnidaria":        "#9467bd",   # 刺胞动物 - 紫色
-    "Porifera":        "#8c564b",   # 多孔动物 - 棕色
-    "Chlorophyta":     "#17becf",   # 绿藻门 - 青色
-    "Rhodophyta":      "#e377c2",   # 红藻门 - 粉色
+    "Actinopterygii": "#1f77b4",
+    "Chondrichthyes":  "#ff7f0e",
+    "Crustacea":       "#2ca02c",
+    "Mollusca":        "#d62728",
+    "Cnidaria":        "#9467bd",
+    "Porifera":        "#8c564b",
+    "Chlorophyta":     "#17becf",
+    "Rhodophyta":      "#e377c2",
 }
 
 # 样本到门/纲的映射（从外部文件读取或手动定义）
@@ -212,7 +212,7 @@ ts.scale = 200                   # 像素 / 替代单位
 
 # 标题
 ts.title.add_face(
-    TextFace("水生生物 COI 系统发育树", fsize=16, fgcolor="#333333"),
+    TextFace("COI Phylogeny", fsize=16, fgcolor="#333333"),
     column=0,
 )
 

@@ -16,7 +16,7 @@ metadata:
     related_skills: [pydeseq2, pathway-enrichment, pysam, biopython, polars, seaborn, matplotlib]
 ---
 
-# Bulk RNA-seq Pipeline (水生生物多组学)
+# Bulk RNA-seq Pipeline
 
 ## Overview
 
@@ -192,7 +192,7 @@ nextflow run nf-core/rnaseq \
   --outdir results/ \
   -resume
 
-# 非模式生物：无参考基因组时使用 Trinity 组装的转录组
+# 无参考基因组时使用 Trinity 组装的转录组
 nextflow run nf-core/rnaseq \
   -profile singularity \
   --input samplesheet.csv \

@@ -111,7 +111,6 @@ from Bio import Entrez
 Entrez.email = "your_email@example.com"
 
 # 查询斑马鱼（Danio rerio）相关基因信息
-# 水产研究中常用：用模式生物数据库辅助注释非模式物种
 handle = Entrez.esearch(
     db="nucleotide",
     term="Danio rerio[Organism] AND HSP70[Gene]",
@@ -135,7 +134,7 @@ if search_results["IdList"]:
         f.write(fetch_handle.read())
     fetch_handle.close()
 
-# 查询物种分类信息（适用于鉴定水产物种的分类地位）
+# 查询物种分类信息
 tax_handle = Entrez.esearch(db="taxonomy", term="Litopenaeus vannamei[Organism]")
 tax_results = Entrez.read(tax_handle)
 tax_handle.close()
@@ -217,7 +216,7 @@ aligner.substitution_matrix = substitution_matrices.load("BLOSUM62")
 aligner.open_gap_score = -10
 aligner.extend_gap_score = -0.5
 
-# 比对两条鱼类同源蛋白序列
+# 双序列全局比对
 alignments = aligner.align(protein_seq_1, protein_seq_2)
 best = alignments[0]
 print(f"比对得分: {best.score}")
@@ -230,7 +229,7 @@ print(best)
 from Bio.SeqUtils import gc_fraction, molecular_weight
 from Bio.Seq import Seq
 
-# 计算 GC 含量（水产物种 GC 含量差异较大，是基因组特征的重要指标）
+# 计算 GC 含量
 seq = Seq("ATGCGTACGATCGATCGATCG")
 gc = gc_fraction(seq)
 print(f"GC 含量: {gc:.2%}")
@@ -240,11 +239,11 @@ protein = Seq("MKWVTFISLLFLFSSAYS")
 mw = molecular_weight(protein, seq_type="protein")
 print(f"蛋白质分子量: {mw:.2f} Da")
 
-# 密码子使用频率分析（水产物种密码子偏好与模式生物常有差异）
+# 密码子使用频率分析
 from collections import Counter
 
 def codon_usage(seq_str):
-    """计算密码子使用频率，适用于评估非模式物种的密码子偏好。"""
+    """计算密码子使用频率。"""
     codons = [seq_str[i:i+3] for i in range(0, len(seq_str) - 2, 3)]
     counts = Counter(codons)
     total = sum(counts.values())
@@ -256,7 +255,7 @@ for codon, freq in list(usage.items())[:5]:
     print(f"  {codon}: {freq:.3f}")
 ```
 
-### Step 6. 非模式物种同源注释流程（水产研究典型场景）
+### Step 6. 同源注释流程
 
 ```python
 from Bio import SeqIO, Entrez

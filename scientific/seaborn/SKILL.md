@@ -145,7 +145,7 @@ g.savefig("clustermap.pdf", bbox_inches="tight")
 import seaborn as sns
 import matplotlib.pyplot as plt
 
-# 水生生物示例：不同季节的基因表达分布
+# 不同季节的基因表达分布
 # 数据格式：长表（gene, season, expression_value）
 fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
@@ -206,7 +206,7 @@ g.savefig("pairplot_multiomics.pdf", bbox_inches="tight")
 import seaborn as sns
 import matplotlib.pyplot as plt
 
-# 水生生物示例：不同鱼种 × 不同胁迫条件下的应激基因表达
+# 不同鱼种 × 不同胁迫条件下的应激基因表达
 g = sns.FacetGrid(
     pdf,
     col="species",           # 列：物种

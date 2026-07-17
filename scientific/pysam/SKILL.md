@@ -83,8 +83,7 @@ print(f"总比对 reads: {bam.mapped:,}")
 print(f"未比对 reads: {bam.unmapped:,}")
 print(f"比对率: {bam.mapped / (bam.mapped + bam.unmapped):.2%}")
 
-# 查看参考序列（contig）列表
-# 非模式物种 de novo 组装通常有大量 contig
+# 查看参考序列列表
 for i, name in enumerate(bam.references):
     length = bam.lengths[i]
     if length > 10000:  # 只看 > 10kb 的 contig
@@ -100,8 +99,7 @@ import pysam
 
 bam = pysam.AlignmentFile("aligned_reads.bam", "rb")
 
-# 提取特定区域的 reads（如某个候选基因所在的 contig 区段）
-# 非模式物种的 contig 名称通常类似 "NODE_1_length_54321_cov_45.6"
+# 提取特定区域的 reads
 region_reads = []
 for read in bam.fetch("NODE_1_length_54321_cov_45.6", 1000, 5000):
     # 过滤：只保留比对质量 >= 20 的 primary alignment
@@ -164,8 +162,7 @@ bam.close()
 import pysam
 import pandas as pd
 
-# 从 GFF/GTF 提取基因区间（此处使用预处理的 BED 格式）
-# 非模式物种通常没有标准 GFF，需要自行从注释结果提取
+# 从 BED 文件提取基因区间
 genes = pd.read_csv("gene_regions.bed", sep="\t",
                      names=["contig", "start", "end", "gene_id"])
 
@@ -216,7 +213,7 @@ print(f"Contigs: {list(vcf.header.contigs)[:5]}...")  # 前 5 个
 # 遍历变异位点，按条件过滤
 filtered_variants = []
 for record in vcf.fetch():
-    # 过滤条件（适合高杂合度水产物种的 SNP 过滤）
+    # 过滤条件（高杂合度物种的 SNP 过滤）
     # 1. 仅保留 SNP（排除 INDEL）
     is_snp = all(len(ref) == 1 and len(alt) == 1
                  for ref in [record.ref] for alt in record.alts)
@@ -250,7 +247,7 @@ for record in vcf.fetch():
 
 print(f"过滤后 SNP 数: {len(filtered_variants)}")
 
-# 统计杂合/纯合比例（水产物种杂合度高，杂合 SNP 比例是重要指标）
+# 统计杂合/纯合比例
 het_count = sum(1 for v in filtered_variants if len(set(v["gt"].split("/"))) > 1)
 hom_count = len(filtered_variants) - het_count
 print(f"杂合: {het_count} ({het_count/len(filtered_variants):.1%})")
