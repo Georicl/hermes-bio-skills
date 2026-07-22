@@ -84,7 +84,7 @@ flowchart TD
 | 3. Structure | `population-genetics` | filtered.vcf.gz + pop.map | `structure/pca.eigenvec`, `structure/K*.Q` |
 | 4. Diversity | `population-genetics` | filtered.vcf.gz + pop.map | `diversity/pi_per_pop.tsv` |
 | 5. Fst | `population-genetics` | filtered.vcf.gz + pop.map | `fst/pairwise_fst.tsv` |
-| 6. Selection | `population-genetics` | filtered.vcf.gz + 2 pops | `selection/xpclr_candidates.bed` |
+| 6. Selection | `population-genetics` | filtered.vcf.gz + 2 pops | `selection/xpclr_candidates.tsv` |
 | 7. Figures | `seaborn` + `matplotlib` | all tables | `figures/*.pdf` |
 
 ### Output Directory
@@ -104,7 +104,7 @@ flowchart TD
 ├── fst/
 │   └── pairwise_fst.tsv          ← Step 5: Fst 矩阵
 ├── selection/
-│   └── xpclr_candidates.bed      ← Step 6: 选择信号
+│   └── xpclr_candidates.tsv      ← Step 6: 选择信号
 └── figures/
     ├── pca_plot.pdf
     ├── admixture_bar.pdf

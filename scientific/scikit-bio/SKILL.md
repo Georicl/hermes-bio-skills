@@ -129,12 +129,14 @@ metadata["simpson"] = simpson.values
 metadata["chao1"] = chao1.values
 
 # Faith's Phylogenetic Diversity（需要系统发育树）
+# 注意：OTU 表列顺序必须与树的 tip 顺序一致
+tree_tip_ids = [tip.name for tip in tree.tips()]
+counts_reordered = otu_table[tree_tip_ids].values
 faith_pd = alpha_diversity(
     "faith_pd",
-    counts,
+    counts_reordered,
     sample_ids,
     tree=tree,
-    otu_ids=otu_table.columns.tolist(),
 )
 metadata["faith_pd"] = faith_pd.values
 

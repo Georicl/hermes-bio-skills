@@ -174,11 +174,12 @@ import polars as pl
 
 
 def load_interproscan_results(ips_tsv: str) -> pl.DataFrame:
-    """解析 InterProScan TSV 输出（14 列，无 header）"""
+    """解析 InterProScan TSV 输出（15 列，无 header）"""
     cols = [
         "query_id", "md5", "length", "analysis", "signature_acc",
         "signature_desc", "start", "stop", "score", "status",
         "date", "interpro_acc", "interpro_desc", "go_terms",
+        "pathways",
     ]
     return pl.read_csv(
         ips_tsv, separator="\t", has_header=False,
@@ -196,7 +197,7 @@ def summarize_per_gene(ips_df: pl.DataFrame) -> pl.DataFrame:
     go_per_gene = (
         ips_df.filter(pl.col("go_terms").is_not_null() & (pl.col("go_terms") != "-"))
         .group_by("query_id")
-        .agg(pl.col("go_terms").unique().flatten().alias("go_terms"))
+        .agg(pl.col("go_terms").explode().unique().alias("go_terms"))
     )
     return pfam_per_gene.join(go_per_gene, on="query_id", how="outer_coalesce")
 
@@ -323,8 +324,8 @@ def merge_annotations(
         pl.when(pl.col("eggnog_go").is_not_null() & pl.col("ips_go").is_not_null())
         .then(pl.concat_list([
             pl.col("eggnog_go").str.split(","),
-            pl.col("ips_go").flatten(),
-        ]).flatten().unique().str.join(","))
+            pl.col("ips_go").explode(),
+        ]).explode().unique().str.join(","))
         .otherwise(
             pl.coalesce([pl.col("eggnog_go"), pl.col("ips_go").cast(pl.Utf8)])
         )

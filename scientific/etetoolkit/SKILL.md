@@ -211,10 +211,7 @@ ts.branch_vertical_margin = -5   # 分支间垂直间距
 ts.scale = 200                   # 像素 / 替代单位
 
 # 标题
-ts.title.add_face(
-    TextFace("COI Phylogeny", fsize=16, fgcolor="#333333"),
-    column=0,
-)
+ts.title = TextFace("COI Phylogeny", fsize=16, fgcolor="#333333")
 
 # 图例：分类群颜色
 for taxon, color in taxon_colors.items():
@@ -251,12 +248,10 @@ print(f"共有分支数: {rf_result['ref_edges_in_source']}")
 print(f"仅 ML 有的分支: {rf_result['source_edges_not_in_ref']}")
 print(f"仅 BI 有的分支: {rf_result['ref_edges_not_in_source']}")
 
-# 逐节点比较：列出冲突的节点
-for node_name, info in rf_result["source_edges"].items():
-    if node_name in rf_result["ref_edges"]:
-        print(f"  一致: {node_name}")
-    else:
-        print(f"  冲突: {node_name}（仅存在于 ML 树）")
+# 逐节点比较：使用汇总统计（跨版本稳定）
+print(f"共有分支: {rf_result['ref_edges_in_source']}")
+print(f"仅 ML 树: {rf_result['source_edges_not_in_ref']}")
+print(f"仅 BI 树: {rf_result['ref_edges_not_in_source']}")
 ```
 
 ### 无头服务器渲染
