@@ -101,10 +101,10 @@ wgd --help                 # wgd v2 (可选，用于 Ks 分析)
 
 ## Workflow
 
-### Step 1: All-vs-all 蛋白比对（DIAMOND）
+### Step 1: All-vs-all 蛋白比对（DIAMOND）— 独立分析或 MCScanX 输入
 
-OrthoFinder 和 MCScanX 均依赖 all-vs-all 蛋白比对结果作为输入。使用 DIAMOND
-替代 NCBI blastp 可显著加速。
+进行独立的蛋白同源比对，用于后续 MCScanX 共线性分析。
+注意：OrthoFinder（Step 2）会在内部自动执行 all-vs-all 搜索，不需要外部 DIAMOND 输入。
 
 ```python
 import subprocess
@@ -159,11 +159,10 @@ for sp in species:
     # 每个物种的蛋白质 FASTA 复制到该目录
     (fasta_dir / f"{sp}.pep").link_to(ortho_dir / f"{sp}.pep")
 
-# 运行 OrthoFinder（使用 DIAMOND 作为比对引擎）
+# 运行 OrthoFinder（DIAMOND 是默认搜索引擎，无需额外指定）
 subprocess.run([
     "orthofinder",
     "-f", str(ortho_dir),
-    "-op",                        # 使用 DIAMOND（默认 blast，加 -op 切换）
     "-t", "16",                   # 线程数
     "-a", "8",                    # 并行 MSA/tree 推断数
     "--gene-duplication",         # 输出基因重复事件分类
@@ -215,10 +214,21 @@ END;
 with open("r8s_input.txt", "w") as f:
     f.write(r8s_input)
 
+# 创建 r8s 控制脚本
+with open("r8s_script.txt", "w") as f:
+    f.write("#nexus\nbegin r8s;\n")
+    f.write("set show_status=false;\n")
+    f.write("read_tree r8s_input.txt;\n")
+    f.write("set smooth=1;\n")
+    f.write("divtime method=pl algorithm=tn;\n")
+    f.write("fixage taxon=reference_D age=100;\n")
+    f.write("describe plot=cladogram;\n")
+    f.write("end;\n")
+
 subprocess.run([
     "r8s",
     "-i", "r8s_input.txt",
-    "-f", "r8s_script.txt",    # 需预写 r8s 控制脚本
+    "-f", "r8s_script.txt",
     "-b", "-q",
 ], check=True)
 
@@ -241,13 +251,13 @@ with open(cafe_input_path, "w") as out:
         out.write(f"(null)\t{og_name}\t" + "\t".join(counts) + "\n")
 
 # ── 3c. 运行 CAFE 5 ──
+# CAFE 5 使用双横线长选项，lambda 通过 Newick 树文件中的标签指定
 subprocess.run([
     "cafe",
-    "-i", cafe_input_path,
-    "-t", "ultrametric_tree.nwk",  # r8s 输出的超度量树
-    "-o", "cafe_results",
-    "-k",                         # 估计 lambda（单参数模型）
-    "-p", "4",                    # 线程数
+    "--i", cafe_input_path,
+    "--t", "ultrametric_tree.nwk",
+    "--o", "cafe_results",
+    "--p", "4",
 ], check=True)
 
 # 关键输出：
@@ -357,7 +367,6 @@ subprocess.run([
 # 展示共线性深度（1:1, 1:2, 1:many 关系）
 subprocess.run([
     "python", "-m", "jcvi.graphics.synteny",
-    "depth",
     "species_A.species_B.anchors",
     "--figsize", "8x4",
     "-o", "synteny_depth.pdf",
@@ -380,10 +389,10 @@ from pathlib import Path
 # 运行 wgd ksd（对单个物种的 CDS 文件）
 subprocess.run([
     "wgd", "ksd",
-    "--cds", "species_A.cds.fasta",
-    "--output_dir", "wgd_results",
-    "--n_threads", "16",
-    "--one_v_one",                 # 仅用 one-to-one paralog
+    "-o", "wgd_results",
+    "-n", "16",
+    "-v",
+    "species_A.cds.fasta",
 ], check=True)
 
 # 输出：

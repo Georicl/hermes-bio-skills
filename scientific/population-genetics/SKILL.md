@@ -166,7 +166,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 
-pca = pd.read_csv("pca_results.eigenvec", sep="\t", header=None,
+pca = pd.read_csv("pca_results.eigenvec", sep="\t", skiprows=1, header=None,
                   names=["FID", "IID", "PC1", "PC2", "PC3", "PC4",
                          "PC5", "PC6", "PC7", "PC8", "PC9", "PC10"])
 pop_info = pd.read_csv("sample_populations.txt", sep="\t", names=["sample_id", "population"])
@@ -387,16 +387,21 @@ plt.tight_layout(); plt.savefig("fst_manhattan.png", dpi=300); plt.close()
 ### Step 5: 选择信号检测（XP-CLR、iHS、PBS 概念）
 
 ```bash
-# --- XP-CLR（跨群体复合似然比检测）---
-# 需要安装 xpclr: https://github.com/hardingnj/xpclr
-# 输入：两个群体的基因型（hdf5 或 VCF 格式）+ 遗传距离图
-
-xpclr --xpclr popA.geno.gz popB.geno.gz \
+# XP-CLR 双群体复合似然比检测
+# https://github.com/hardingnj/xpclr
+# 两种调用方式：
+# 方式一：VCF 输入（推荐，适合非模式生物）
+xpclr popA.vcf.gz popB.vcf.gz \
+  --out xpclr_chr1 \
   --chrom 1 \
-  --map genetic_map_chr1.txt \
-  --out xpclr_chr1
+  --gdistkey genetic_distance \
+  --ld 0.7
 
-# 输出 xpclr_chr1.xpclr.txt：每行一个窗口的 XP-CLR 得分
+# 方式二：基因型文件 + 遗传距离图
+xpclr popA.geno.gz popB.geno.gz \
+  --out xpclr_chr1 \
+  --chrom 1 \
+  --map genetic_map_chr1.txt
 ```
 
 ```python
@@ -521,8 +526,13 @@ angsd -bam popA_bams.txt \
 thetaStat do_stat popA_theta.thetas.idx -win 100000 -step 50000
 
 # 5. 群体间 Fst（基于 SFS）
-realSFS fst stats popA_angsd.saf.idx popB_angsd.saf.idx \
-  -fstout fst_popA_popB
+# 步骤 a: 计算 2D SFS
+realSFS popA_angsd.saf.idx popB_angsd.saf.idx -P 4 > popA_popB.2dsfs
+# 步骤 b: 创建 Fst 索引
+realSFS fst index popA_angsd.saf.idx popB_angsd.saf.idx \
+  -sfs popA_popB.2dsfs -fstout fst_popA_popB
+# 步骤 c: 计算 Fst 统计量
+realSFS fst stats fst_popA_popB.fst.idx
 ```
 
 ## Common Pitfalls

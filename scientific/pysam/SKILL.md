@@ -145,7 +145,7 @@ def contig_avg_depth(bamfile, contig_name):
     total_depth = 0
     for col in bamfile.pileup(contig_name, min_base_quality=20):
         total_bases += 1
-        total_depth += col.get_num_aligned()
+        total_depth += col.nsegments
     if total_bases == 0:
         return 0.0
     return total_depth / total_bases

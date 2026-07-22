@@ -364,18 +364,20 @@ expressed_genes = (
     .to_list()
 )
 
-# 映射到代理物种 ID 后作为背景
-# （使用前面的 gene_id_mapper 结果）
-print(f"背景基因集: {len(expressed_genes)} 个表达基因 (非全基因组)")
+# 映射表达基因到代理物种 ID（使用前文 gene_id_mapper 逻辑）
+# 此处需要先将 expressed_genes 通过 mapping_table 映射
+# expressed_proxy_ids = mapping_table.filter(
+#     pl.col("query_id").is_in(expressed_genes)
+# ).get_column("proxy_id").unique().to_list()
 
-# 在 g:Profiler 中使用背景集
-result_with_bg = gp_client.profile(
-    organism="drerio",
-    query=sig_genes,
-    background=expressed_proxy_ids,  # 映射后的背景基因 ID
-    sources=["GO:BP", "KEGG", "REAC"],
-    user_threshold=0.05,
-)
+# 在 g:Profiler 中使用背景集（若已映射）
+# result_with_bg = gp_client.profile(
+#     organism="drerio",
+#     query=sig_genes,
+#     background=expressed_proxy_ids,  # 映射后的背景基因 ID
+#     sources=["GO:BP", "KEGG", "REAC"],
+#     user_threshold=0.05,
+# )
 ```
 
 ## Installation

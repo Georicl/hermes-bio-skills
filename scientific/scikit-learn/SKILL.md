@@ -94,7 +94,8 @@ sample_info = pl.read_csv("sample_info.csv")
 
 # 构建特征矩阵 X 和标签 y
 # X: 样本 × 基因表达值（已 log2(TPM+1) 转换）
-X = expr_df.drop("gene_id").to_pandas().T.values   # shape: (n_samples, n_genes)
+# set_index 使 gene_id 成为 pandas index，T 后得到 (n_samples, n_genes)
+X = expr_df.to_pandas().set_index("gene_id").T.values
 y = sample_info["population"].to_numpy()            # 种群标签
 gene_names = expr_df["gene_id"].to_list()
 
@@ -199,7 +200,7 @@ import numpy as np
 expr_df = pl.read_csv("expression_matrix.csv")
 sample_info = pl.read_csv("sample_info.csv")
 
-X = expr_df.drop("gene_id").to_pandas().T.values    # shape: (n_samples, n_genes)
+X = expr_df.to_pandas().set_index("gene_id").T.values    # shape: (n_samples, n_genes)
 populations = sample_info["population"].to_list()
 
 # 标准化
@@ -274,22 +275,20 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
 
-# RFECV（在训练集上进行，避免数据泄露）
-pipe = Pipeline([("scaler", StandardScaler())])
-X_train_scaled = pipe.fit_transform(X_train)
-
+# RFECV（在训练集上进行，避免数据泄露——Scaler 必须包在 Pipeline 内）
 rf = RandomForestClassifier(
     n_estimators=300, random_state=42, n_jobs=-1, class_weight="balanced"
 )
+pipe = Pipeline([("scaler", StandardScaler()), ("rf", rf)])
 selector = RFECV(
-    estimator=rf,
+    estimator=pipe,
     step=10,                               # 每步移除 10 个特征
     cv=StratifiedKFold(5, shuffle=True, random_state=42),
     scoring="accuracy",
     min_features_to_select=5,
     n_jobs=-1
 )
-selector.fit(X_train_scaled, y_train)
+selector.fit(X_train, y_train)
 
 # 最优特征数
 optimal_n = selector.n_features_

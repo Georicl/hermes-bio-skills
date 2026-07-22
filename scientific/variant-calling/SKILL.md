@@ -81,9 +81,8 @@ samtools --version
 samtools faidx reference.fasta
 
 # 如果参考基因组含非标准 contig 名，
-# 需要清理特殊字符（保留 [A-Za-z0-9_.-]）
-# 用 seqkit 或 sed 预处理
-sed -E 's/>[^[:space:]]+/\0/' reference.fasta > reference_clean.fasta
+# 用 seqkit replace 清理特殊字符
+seqkit replace -p "[^A-Za-z0-9_.-]" -r "_" reference.fasta > reference_clean.fasta
 samtools faidx reference_clean.fasta
 
 # 验证 BAM 文件完整性
@@ -307,7 +306,7 @@ passed, filtered_out = 0, 0
 for record in vcf_in:
     # 跳过被 GATK 标记为低质量的位点
     filt = record.filter
-    if len(filt) > 0 and list(filt)[0] != "PASS":
+    if filt and "PASS" not in filt:
         filtered_out += 1
         continue
 

@@ -222,9 +222,10 @@ def import_nfcore_salmon(results_dir: str) -> pl.DataFrame:
         sample_name = quant_file.parent.name
         # 读取 Salmon quant.sf 文件
         df = pl.read_csv(quant_file, separator="\t")
-        # 提取基因 ID 和 raw counts
+        # 提取 transcript ID 和 estimated counts
+        # 注意：Salmon Name 列是 transcript ID，需 tx2gene 文件聚合到 gene 级别
         counts_df = df.select(
-            pl.col("Name").alias("gene_id"),
+            pl.col("Name").alias("transcript_id"),
             pl.col("NumReads").cast(pl.Int64).alias(sample_name),
         )
         all_counts.append(counts_df)
@@ -328,8 +329,8 @@ def read_star_counts(star_dir: str, column: int = 2) -> pl.DataFrame:
     """从 STAR 的 ReadsPerGene.out.tab 文件读取 counts"""
     path = Path(star_dir)
     all_samples = []
-    for f in sorted(path.glob("*/ReadsPerGene.out.tab")):
-        sample_name = f.parent.name.rstrip("_")
+    for f in sorted(path.glob("*_ReadsPerGene.out.tab")):
+        sample_name = f.name.replace("_ReadsPerGene.out.tab", "")
         df = pl.read_csv(
             f, separator="\t", has_header=False,
             new_columns=["gene_id", "unstranded", "forward", "reverse"],
@@ -351,7 +352,7 @@ def read_salmon_counts(salmon_dir: str) -> pl.DataFrame:
         sample_name = f.parent.name
         df = pl.read_csv(f, separator="\t")
         counts = df.select(
-            pl.col("Name").alias("gene_id"),
+            pl.col("Name").alias("transcript_id"),
             pl.col("NumReads").cast(pl.Int64).alias(sample_name),
         )
         all_samples.append(counts)
@@ -488,8 +489,13 @@ salmon quant -i index/salmon/ -l A \
 ### Gene Annotation
 
 ```bash
-# eggNOG-mapper 功能注释
-eggnog-mapper -i trinity_out/Trinity.fasta --itype proteins --cpu 16 -o eggnog_out/ --tax_scope auto
+# TransDecoder ORF 预测（从 Trinity 核苷酸组装提取蛋白编码区）
+TransDecoder.LongOrfs -t trinity_out/Trinity.fasta
+TransDecoder.Predict -t trinity_out/Trinity.fasta
+
+# eggNOG-mapper 功能注释（用 TransDecoder 产出的蛋白序列）
+eggnog-mapper -i trinity_out/Trinity.fasta.transdecoder_dir/longest_orfs.pep \
+  --itype proteins --cpu 16 -o eggnog_out/ --tax_scope auto
 
 # InterProScan 蛋白结构域注释
 interproscan.sh -i trinity_out/Trinity.fasta.transdecoder_dir/longest_orfs.pep \
@@ -501,7 +507,7 @@ interproscan.sh -i trinity_out/Trinity.fasta.transdecoder_dir/longest_orfs.pep \
 1. **链特异性参数不匹配** → STAR 比对与 Salmon 定量的 strandness 设置必须一致，否则 counts 错误 30-50%。始终先用 Salmon `-l A` 检测。
 2. **非模式生物 gene_id 混乱** → de novo 组装的 transcript ID 格式不统一（Trinity: `TRINITY_DN...`），需在 `build_counts_matrix.py` 阶段统一处理。
 3. **nf-core/rnaseq 的 genome 参数** → 当使用自定义参考基因组时，必须设 `--genome null` 并分别提供 `--fasta` 和 `--gtf`，否则 pipeline 尝试下载 iGenomes 配置。
-4. **Salmon quant.sf 中 transcript → gene 映射** → 如果 Salmon 用 `--geneMap` 参数，quant.sf 的 Name 列是 transcript ID 而非 gene ID，需要额外聚合。
+4. **Salmon quant.sf 中 transcript → gene 映射** → 如果 Salmon 用 `--gene-maps` 参数，quant.sf 的 Name 列是 transcript ID 而非 gene ID，需要额外聚合。
 5. **STAR 索引内存不足** → STAR genomeGenerate 需要 ~30GB RAM 用于哺乳动物基因组，水生生物基因组通常较小（1-2GB），但仍需 16GB+。
 6. **BUSCO lineage 选错** → 水生生物的 BUSCO lineage 选择不当会导致完整性评估偏低。硬骨鱼用 `actinopterygii`，甲壳类用 `arthropoda`。
 7. **Counts matrix 低表达基因噪声** → 未过滤低表达基因会导致 pydeseq2 标准化偏差。`build_counts_matrix.py` 的 `filter_low_expression` 函数默认过滤 count<10 且少于 3 个样本满足条件的基因。

@@ -160,7 +160,10 @@ gatk GenotypeGVCFs \
 # 覆盖度 < 5x：ANGSD 基因型似然路径（降级）
 # 不直接调用基因型，而是计算基因型似然
 angsd -bam bam_list.txt -GL 2 -doGlf 2 -doMaf 1 -SNP_pval 1e-6 \
-  -minMapQ 20 -minQ 20 -out vcf/angsd_out
+  -minMapQ 20 -minQ 20 -ref ref.fasta -out vcf/angsd_out
+
+# 注意：ANGSD 产出基因型似然文件（.glf.gz / .mafs），非 VCF 格式
+# 下游多样性/Fst 需要用 ANGSD 配套工具（realSFS / ngsFst）而非 vcftools
 ```
 
 #### Step 2. VCF 过滤
@@ -216,7 +219,7 @@ done
 
 # 提取 CV error 选择最优 K
 grep -h "CV" structure/admixture_K*.log | \
-  awk '{print $3, $4}' > structure/cv_error.tsv
+  awk '{gsub(/[()=K]/, "", $3); print $3, $5}' > structure/cv_error.tsv
 ```
 
 群体数路由：
@@ -230,8 +233,8 @@ grep -h "CV" structure/admixture_K*.log | \
 # 按群体计算核苷酸多样性 π
 # pop.map 格式：每行 "样本名\t群体名"
 for pop in $(cut -f2 pop.map | sort -u); do
-  # 提取该群体的样本列表
-  grep "$pop" pop.map | cut -f1 > ${pop}_samples.txt
+  # 提取该群体的样本列表（精准匹配群体名）
+  awk -F'\t' -v p="$pop" '$2 == p {print $1}' pop.map > ${pop}_samples.txt
 
   vcftools --gzvcf vcf/filtered.vcf.gz \
     --keep ${pop}_samples.txt \
@@ -307,7 +310,7 @@ import polars as pl
 df = pl.read_csv('selection/xpclr.xpclr.txt', separator=' ')
 threshold = df['xpclr'].quantile(0.99)
 candidates = df.filter(pl.col('xpclr') >= threshold)
-candidates.write_csv('selection/xpclr_candidates.bed', separator='\t')
+candidates.write_csv('selection/xpclr_candidates.tsv', separator='\t')
 print(f'Top 1% candidates: {len(candidates)} regions (threshold={threshold:.2f})')
 "
 ```
@@ -324,11 +327,17 @@ pca = pl.read_csv("structure/pca.eigenvec", separator="\t")
 pop_map = pl.read_csv("pop.map", separator="\t", new_columns=["sample", "population"])
 pca = pca.join(pop_map, left_on="#IID", right_on="sample")
 
+# 从 eigenvalues 计算方差解释率
+eigenvals = pl.read_csv("structure/pca.eigenval", has_header=False)
+total_var = eigenvals.sum().row(0)[0]
+pc1_pct = eigenvals.row(0)[0] / total_var
+pc2_pct = eigenvals.row(1)[0] / total_var
+
 fig, ax = plt.subplots(figsize=(8, 6))
 sns.scatterplot(data=pca.to_pandas(), x="PC1", y="PC2",
                 hue="population", palette="colorblind", s=60, ax=ax)
-ax.set_xlabel(f"PC1 ({pca['PC1'].std():.1%} variance)")
-ax.set_ylabel(f"PC2 ({pca['PC2'].std():.1%} variance)")
+ax.set_xlabel(f"PC1 ({pc1_pct:.1%} variance explained)")
+ax.set_ylabel(f"PC2 ({pc2_pct:.1%} variance explained)")
 sns.despine()
 fig.savefig("figures/pca_plot.pdf", bbox_inches="tight")
 
@@ -435,10 +444,11 @@ def parse_q_file(q_path: str, pop_map: str, output: str) -> None:
     """将 ADMIXTURE .Q 矩阵转为长表格式。"""
     # 读取 .Q 文件（空格分隔，无表头）
     q = pl.read_csv(q_path, separator=" ", has_header=False)
-    n_cols = len(q.columns)
 
-    # 读取样本顺序（与 .Q 行顺序一致）
-    pop = pl.read_csv(pop_map, separator="\t", new_columns=["sample", "population"])
+    # 从对应 FAM 文件读取样本顺序（ADMIXTURE 使用 FAM 的样本顺序）
+    fam = pl.read_csv(fam_path, separator=" ", has_header=False,
+                      new_columns=["fid", "iid", "pat", "mat", "sex", "pheno"])
+    samples = fam["iid"].to_list()
 
     # 构建长表
     q = q.with_columns(pl.col("column_0").alias("sample"))

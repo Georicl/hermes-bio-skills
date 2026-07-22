@@ -376,7 +376,9 @@ import polars as pl
 
 # 读取 MetaPhlAn 合并丰度表，提取种水平结果
 mp_df = pl.read_csv("merged_abundance.tsv", separator="\t", skip_rows=1, has_header=True)
-species_rows = mp_df.filter(pl.col("clade_name").str.starts_with("s__"))
+# MetaPhlAn clade_name 格式为 pipe-delimited lineage
+# 种级分类单元在最后，用 contains("|s__") 过滤
+species_rows = mp_df.filter(pl.col("clade_name").str.contains("|s__"))
 print(f"检测到 {species_rows.shape[0]} 个物种")
 
 # 筛选至少在 1 个样本中相对丰度 > 1% 的物种
@@ -450,7 +452,9 @@ def decontaminate_edna(
 ) -> pl.DataFrame:
     """基于阴性对照的去污染（prevalence + frequency 双标准）。
     在阴性对照中高频出现且真实样本中低丰度的 ASV 视为污染物。"""
-    table = pl.read_csv(feature_table_path, index_col=0)
+    table = pl.read_csv(feature_table_path)
+    # 第一列通常是 Feature ID，作为行标识
+    first_col = table.columns[0]
     metadata = pl.read_csv(metadata_path)
 
     controls = metadata.filter(pl.col("sample_type") == "negative_control")["sample_id"].to_list()
@@ -458,12 +462,12 @@ def decontaminate_edna(
 
     # 对照中的 prevalence（出现频率）
     ctrl_table = table.select(controls)
-    prevalence = (ctrl_table > 0).sum_horizontal() / len(controls)
+    prevalence = pl.sum_horizontal(ctrl_table > 0) / len(controls)
 
     # 真实样本中的平均相对丰度
     real_table = table.select(real)
-    relative = real_table / real_table.sum_horizontal()
-    mean_freq = relative.mean_horizontal()
+    relative = real_table / pl.sum_horizontal(real_table)
+    mean_freq = pl.sum_horizontal(relative) / relative.shape[1]
 
     # 标记并去除污染物
     is_contam = (prevalence > prevalence_threshold) & (mean_freq < frequency_threshold)

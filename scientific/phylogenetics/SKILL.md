@@ -101,7 +101,7 @@ mafft_cline = MafftCommandline(
     maxiterate=1000,   # 最大迭代次数
     thread=-1,         # 自动检测 CPU 核数
 )
-stdout, stderr = maefft_cline()
+stdout, stderr = mafft_cline()
 with open("aligned_COI.fasta", "w") as f:
     f.write(stdout)
 ```
