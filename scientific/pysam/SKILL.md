@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [pysam, bam, vcf, htslib, alignment, variant, aquatic-genomics]
-    related_skills: [biopython, pydeseq2, bulk-rnaseq, variant-calling, population-genetics]
+    related_skills: [biopython, pydeseq2, bulk-rnaseq, variant-calling, population-genetics, population-genomics-pipeline]
 ---
 
 # pysam: 高通量测序数据的比对文件与变异文件处理

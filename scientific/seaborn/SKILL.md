@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [seaborn, visualization, genomics, statistics, python]
-    related_skills: [matplotlib, pydeseq2, polars, scikit-learn, pathway-enrichment, population-genetics, metagenomics]
+    related_skills: [matplotlib, pydeseq2, polars, scikit-learn, pathway-enrichment, population-genetics, metagenomics, population-genomics-pipeline]
 ---
 
 # seaborn — Statistical Visualization for Genomics

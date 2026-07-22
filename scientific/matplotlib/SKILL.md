@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [matplotlib, visualization, genomics, publication, python]
-    related_skills: [seaborn, biopython, polars, phylogenetics]
+    related_skills: [seaborn, biopython, polars, phylogenetics, population-genomics-pipeline]
 ---
 
 # matplotlib — Foundational Plotting for Genomics

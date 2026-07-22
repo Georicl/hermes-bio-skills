@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [population-genetics, vcftools, plink, admixture, structure, fst, pca, selection]
-    related_skills: [variant-calling, pysam, polars, seaborn, scikit-learn]
+    related_skills: [variant-calling, pysam, polars, seaborn, scikit-learn, population-genomics-pipeline]
 ---
 
 # Population Genetics: Diversity, Structure & Selection

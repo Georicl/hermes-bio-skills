@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [variant-calling, gatk, bcftools, freebayes, deepvariant, snp, indel, vcf]
-    related_skills: [pysam, population-genetics, polars]
+    related_skills: [pysam, population-genetics, polars, population-genomics-pipeline]
 ---
 
 # Variant Calling: SNP/INDEL Detection
@@ -26,13 +26,13 @@ metadata:
 
 | 工具 | 原理 | 优势 | 典型场景 |
 |------|------|------|----------|
-| GATK4 HaplotypeCaller | 局部组装 + PairHMM | 业界标准，二倍体最优 | 标准二倍体，高质量参考 |
+| GATK4 HaplotypeCaller | 局部组装 + PairHMM | 二倍体最优 | 标准二倍体，高质量参考 |
 | bcftools mpileup + call | 贝叶斯基因型似然 | 轻量快速，依赖少 | 快速探索，大批量样本 |
 | FreeBayes | 基于单倍型的贝叶斯推断 | 支持任意倍性 | 混合池测序，多倍体 |
 | DeepVariant | 深度学习（CNN） | 准确率最高 | 追求精度，样本数较少 |
 
 **非模式水产物种的挑战：**
-- 高杂合度（牡蛎 4-5%，对虾 ~2%），导致大量杂合位点
+- 高杂合度，导致大量杂合位点
 - de novo 组装的参考基因组使用非标准 contig 命名（如 `NODE_1_length_54321`）
 - 无已知变异数据库（dbSNP），无法使用 VQSR，只能依赖 hard filtering
 - 参考基因组质量参差不齐，contig 数量多、scaffold 碎片化
@@ -55,7 +55,7 @@ metadata:
 ## Installation
 
 ```bash
-# 统一环境安装（推荐 mamba，速度快）
+# 统一环境安装
 mamba create -n variant-calling \
   -c bioconda -c conda-forge \
   gatk4 bcftools freebayes samtools \
@@ -70,9 +70,6 @@ bcftools --version
 freebayes --version
 samtools --version
 
-# DeepVariant 单独验证（依赖 TensorFlow）
-# 推荐使用 Docker 方式，避免 CUDA 版本冲突
-# docker pull gcr.io/deepvariant-docker/deepvariant
 ```
 
 ## Workflow
@@ -83,7 +80,7 @@ samtools --version
 # 参考基因组建立索引
 samtools faidx reference.fasta
 
-# 如果参考基因组含非标准 contig 名（de novo 组装常见），
+# 如果参考基因组含非标准 contig 名，
 # 需要清理特殊字符（保留 [A-Za-z0-9_.-]）
 # 用 seqkit 或 sed 预处理
 sed -E 's/>[^[:space:]]+/\0/' reference.fasta > reference_clean.fasta
@@ -177,7 +174,7 @@ samtools index sample.recal.bam
 
 ### Step 3. 变异检测（按场景选择工具）
 
-#### 3a. GATK HaplotypeCaller（标准二倍体，推荐）
+#### 3a. GATK HaplotypeCaller（标准二倍体推荐）
 
 ```bash
 # GVCF 模式（推荐，便于后续多样本联合分型）

@@ -13,7 +13,7 @@ license: MIT
 metadata:
   hermes:
     tags: [polars, dataframe, genomics, multi-omics, aquatic-biology, performance]
-    related_skills: [pydeseq2, bulk-rnaseq, pathway-enrichment, scikit-learn, seaborn, matplotlib, variant-calling, population-genetics, comparative-genomics, metagenomics, busco-assessment]
+    related_skills: [pydeseq2, bulk-rnaseq, pathway-enrichment, scikit-learn, seaborn, matplotlib, variant-calling, population-genetics, comparative-genomics, metagenomics, busco-assessment, population-genomics-pipeline]
 ---
 
 # Polars 高性能数据表处理
