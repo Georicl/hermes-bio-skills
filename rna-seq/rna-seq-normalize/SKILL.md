@@ -209,6 +209,86 @@ with open(f"{outputdir}/normalization/normalization.log", 'w') as f:
     f.write(log_content)
 ```
 
+## Execution Protocol
+
+当样本数量 > 5 或基因组较大时，featureCounts 运行时间可能超过 5 分钟，使用以下流程：
+
+### Phase 1: 后台启动
+
+```bash
+nohup featureCounts \
+  -a {gtf} \
+  -o {outputdir}/normalization/raw_counts.txt \
+  --countReadPairs -t exon -R -O -g gene_id \
+  -s {strandness} \
+  {"-p -B" if paired else ""} \
+  {" ".join(bam_files)} \
+  > {outputdir}/normalization/normalization.log 2>&1 &
+
+echo $! > {outputdir}/normalization/normalize.pid
+```
+
+### Phase 2: 轮询检测
+
+每隔 2-3 分钟检查进程状态：
+
+```bash
+PID=$(cat {outputdir}/normalization/normalize.pid)
+if kill -0 $PID 2>/dev/null; then
+  echo "Still running (PID: $PID)"
+  tail -3 {outputdir}/normalization/normalization.log
+else
+  echo "Process completed"
+fi
+```
+
+### Phase 3: 产物验证
+
+进程结束后，**立即**执行（不可跳过）：
+
+```bash
+# 1. raw_counts.txt 存在且非空
+ls -lh {outputdir}/normalization/raw_counts.txt
+
+# 2. summary 文件存在
+ls -lh {outputdir}/normalization/raw_counts.txt.summary
+
+# 3. 检查矩阵维度（Python 快速验证）
+python -c "
+import pandas as pd
+raw = pd.read_csv('{outputdir}/normalization/raw_counts.txt', sep='\t', skiprows=2)
+print(f'Genes: {len(raw)}, Samples: {len(raw.columns) - 6}')
+print(f'Zero genes: {(raw.iloc[:, 6:].sum(axis=1) == 0).sum()}')
+"
+```
+
+验证通过后，继续执行 TMM 标准化（Step 4-6），更新 `sample_info.csv`。
+
+### Phase 4: 向用户汇报
+
+**必须**主动向用户输出结构化汇报：
+
+成功时：
+```
+✅ 表达定量与标准化完成
+- 工具: featureCounts + edgeR TMM
+- 基因数: {n_genes}
+- 样本数: {n_samples}
+- 全零基因数: {n_zero}
+- 输出矩阵: expression_raw_matrix.csv, expression_tmm_matrix.csv
+- sample_info.csv 已更新
+下一步: 可以继续运行 rna-seq-dea 进行差异分析。
+```
+
+失败时：
+```
+❌ 表达定量失败
+- 错误信息: [从 normalization.log 提取最后 5 行]
+- 建议: [根据 Common Pitfalls 给出修复建议]
+```
+
+---
+
 ## Common Pitfalls
 
 1. **GTF 版本号问题** — gene_id 带版本号（`.1`、`.5`）需 strip，否则与下游DE的gene list不匹配

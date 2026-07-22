@@ -179,6 +179,94 @@ with open(f"{group_dir}/dea.log", 'w') as f:
     f.write(f"Total Genes: {len(res_df)}\n")
 ```
 
+## Execution Protocol
+
+当基因数 > 20000 或样本数 > 10 时，PyDESeq2 运行时间可能超过 5 分钟，使用以下流程：
+
+### Phase 1: 后台启动
+
+```bash
+nohup python run_deseq2.py \
+  --counts {raw_matrix_path} \
+  --metadata {inputdir}/sample_info.csv \
+  --design {design_factor} \
+  --contrast {contrast_level} {reference_level} \
+  --threads {threads} \
+  --output {outputdir}/dea/{contrast_level}_vs_{reference_level}/ \
+  > {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea_run.log 2>&1 &
+
+echo $! > {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea.pid
+```
+
+### Phase 2: 轮询检测
+
+每隔 2-3 分钟检查进程状态：
+
+```bash
+PID=$(cat {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea.pid)
+if kill -0 $PID 2>/dev/null; then
+  echo "Still running (PID: $PID)"
+  tail -3 {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea_run.log
+else
+  echo "Process completed"
+fi
+```
+
+### Phase 3: 产物验证
+
+进程结束后，**立即**执行（不可跳过）：
+
+```bash
+# 1. dea_results.csv 存在且非空
+ls -lh {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea_results.csv
+
+# 2. dea_significant.csv 存在
+ls -lh {outputdir}/dea/{contrast_level}_vs_{reference_level}/dea_significant.csv
+
+# 3. 可视化文件存在
+ls -lh {outputdir}/dea/{contrast_level}_vs_{reference_level}/volcano_plot.png
+ls -lh {outputdir}/dea/{contrast_level}_vs_{reference_level}/ma_plot.png
+
+# 4. 快速统计（Python）
+python -c "
+import pandas as pd
+res = pd.read_csv('{outputdir}/dea/{contrast_level}_vs_{reference_level}/dea_results.csv', index_col=0)
+sig = res[(res['padj'] < {padj_cutoff}) & (res['log2FoldChange'].abs() > {log2fc_cutoff})]
+up = (sig['log2FoldChange'] > 0).sum()
+down = (sig['log2FoldChange'] < 0).sum()
+print(f'Total genes: {len(res)}')
+print(f'Significant: {len(sig)} (up: {up}, down: {down})')
+"
+```
+
+验证通过后，更新 `sample_info.csv`（追加 `dea_status`、`dea_results`）。
+
+### Phase 4: 向用户汇报
+
+**必须**主动向用户输出结构化汇报：
+
+成功时：
+```
+✅ 差异分析完成
+- 工具: PyDESeq2
+- 对比: {contrast_level} vs {reference_level}
+- 总基因数: {n_genes}
+- 显著差异基因: {n_sig} (padj < {padj_cutoff}, |log2FC| > {log2fc_cutoff})
+- 上调: {n_up} | 下调: {n_down}
+- 输出目录: {outputdir}/dea/{contrast_level}_vs_{reference_level}/
+- sample_info.csv 已更新
+下一步: 可进行 GO/KEGG 富集分析（r-enrich-go / r-enrich-kegg）。
+```
+
+失败时：
+```
+❌ 差异分析失败
+- 错误信息: [从 dea_run.log 提取最后 5 行]
+- 建议: [根据 Common Pitfalls 给出修复建议，如检查分组样本数、内存占用等]
+```
+
+---
+
 ## Common Pitfalls
 
 1. **多线程内存占用** — `threads` 过高可能导致 OOM，尤其在基因数和样本量巨大时。建议 4-8 线程。

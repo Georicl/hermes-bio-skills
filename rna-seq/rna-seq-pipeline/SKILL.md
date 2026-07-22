@@ -195,6 +195,113 @@ pipeline 在某步骤中断后，从该步骤继续：
 | `rna-seq-normalize` | "标准化"、"normalize"、"featureCounts"、"TMM" | BAM → counts matrix |
 | `rna-seq-dea` | "差异分析"、"DEA"、"DESeq2"、"对比" | counts → DE results |
 
+## Execution Protocol
+
+Pipeline 涉及多步长时运行工具（HISAT2/STAR 30min-6h、featureCounts 5-30min、PyDESeq2 5-30min），**必须**使用后台执行 + 逐步验证模式。
+
+### 执行模式：Pipeline 编排
+
+本技能为 **Pipeline 编排模式**（参见 SKILL_structure.md §4.7）：
+
+- **自动串行**：Align → Normalize → DEA 依次自动执行，**不等待用户确认**
+- **中间静默**：每步完成后执行产物验证，验证通过则**自动启动下一步**，不向用户汇报中间结果
+- **终态汇报**：仅在以下情况向用户输出：
+  1. **全部完成**：输出全流程汇总（所有步骤关键指标）
+  2. **步骤失败**：立即汇报失败信息 + 断点续跑建议
+  3. **步骤 WARN**：记录警告但继续，在最终汇总中标注
+
+> **对比**：当用户单独调用 `rna-seq-align` / `rna-seq-normalize` / `rna-seq-dea` 时，
+> 各子技能使用**单步调用模式**——完成后汇报 + 建议下一步。
+
+### Phase 1: Step 1 — Align 后台启动
+
+```bash
+# 启动比对（多样本时逐个或并行，取决于内存）
+nohup hisat2 \
+  -p {threads} \
+  -x {index_dir}/genome \
+  -1 {clean_r1} -2 {clean_r2} \
+  --new-summary \
+  --rg-id={sample_name} --rg=SM:{sample_name} \
+  2> {output_dir}/align/{sample_name}_align.log | \
+samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam &
+
+echo $! > {output_dir}/align/{sample_name}.pid
+```
+
+轮询检测 → 产物验证（samtools quickcheck + 比对率） → 验证通过则自动进入 Step 2，失败则立即汇报
+
+### Phase 2: Step 2 — Normalize 后台启动
+
+确认所有样本 Align 完成后，启动 featureCounts：
+
+```bash
+nohup featureCounts \
+  -a {gtf} \
+  -o {output_dir}/normalize/raw_counts.txt \
+  --countReadPairs -t exon -R -O -g gene_id \
+  -s {strandness} \
+  {bam_files...} \
+  > {output_dir}/normalize/normalization.log 2>&1 &
+
+echo $! > {output_dir}/normalize/normalize.pid
+```
+
+轮询检测 → 产物验证（矩阵文件存在 + 维度检查） → 验证通过则自动进入 Step 3，失败则立即汇报
+
+### Phase 3: Step 3 — DEA 后台启动
+
+确认 Normalize 完成后，启动 PyDESeq2：
+
+```bash
+nohup python run_deseq2.py \
+  --counts {raw_matrix_path} \
+  --metadata {sample_info_csv} \
+  --design {design_factor} \
+  --contrast {contrast_level} {reference_level} \
+  --output {output_dir}/dea/ \
+  > {output_dir}/dea/dea_run.log 2>&1 &
+
+echo $! > {output_dir}/dea/dea.pid
+```
+
+轮询检测 → 产物验证（dea_results.csv 存在 + 显著基因数 > 0） → 验证通过则进入 Phase 4 全流程汇报
+
+### Phase 4: 全流程完成汇报
+
+所有步骤完成后，**必须**输出全流程汇总：
+
+```
+✅ RNA-seq 核心流程全部完成
+
+Step 1 - Align:
+  - {sample1}: 96.3% (PASS) | {sample2}: 91.2% (PASS) | ...
+
+Step 2 - Normalize:
+  - 矩阵维度: {genes} genes × {samples} samples
+  - TMM 标准化完成
+
+Step 3 - DEA ({contrast} vs {reference}):
+  - 总基因数: {n}
+  - 显著差异基因: {n_sig} (padj < {padj_cutoff}, |log2FC| > {log2fc_cutoff})
+  - 上调: {n_up} | 下调: {n_down}
+
+输出目录: {output_dir}
+sample_info.csv 已更新全部列
+```
+
+任一步骤失败时：
+```
+❌ RNA-seq 流程在 Step {N} 失败
+- 失败步骤: {step_name}
+- 失败样本: {sample_names}
+- 错误信息: [从日志提取]
+- 建议: [根据 Common Pitfalls 给出修复建议]
+- 已完成步骤的产物仍可用，可从失败步骤断点续跑
+```
+
+---
+
 ## Quality Gates
 
 | 步骤 | 质量指标 | 阈值 |

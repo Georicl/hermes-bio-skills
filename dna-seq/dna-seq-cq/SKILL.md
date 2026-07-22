@@ -196,6 +196,94 @@ python extract_cq_genes.py \
     --output ./results/cq/CQ_specific_genes.tsv
 ```
 
+## Execution Protocol
+
+当基因组较大（如哺乳动物）或使用 `--parallel 2` 时，cq-tools 运行时间可能超过 5 分钟，使用以下流程：
+
+### Phase 1: 后台启动
+
+```bash
+nohup cq-tools cq \
+  --fasta {genome} \
+  --f-bam {female_bam} \
+  --m-bam {male_bam} \
+  --output-dir {output_dir}/cq \
+  --cq-value {cq_value} \
+  --threshold {threshold} \
+  --parallel {parallel} \
+  --windows-size {windows_size} \
+  --step-size {step_size} \
+  > {output_dir}/cq/CQ_run.log 2>&1 &
+
+echo $! > {output_dir}/cq/cq.pid
+```
+
+### Phase 2: 轮询检测
+
+每隔 3-5 分钟检查进程状态：
+
+```bash
+PID=$(cat {output_dir}/cq/cq.pid)
+if kill -0 $PID 2>/dev/null; then
+  echo "Still running (PID: $PID)"
+  tail -3 {output_dir}/cq/CQ_run.log
+else
+  echo "Process completed"
+fi
+```
+
+### Phase 3: 产物验证
+
+进程结束后，**立即**执行（不可跳过）：
+
+```bash
+# 1. CQ 结果文件存在且非空
+ls -lh {output_dir}/cq/F_M_CQ.filter.tsv
+
+# 2. 结果行数检查（> 100 行为佳）
+wc -l {output_dir}/cq/F_M_CQ.filter.tsv
+
+# 3. 染色体长度文件存在
+ls -lh {output_dir}/cq/chromosome_length.tsv
+
+# 4. 继续执行可视化（cq-tools plot）
+cq-tools plot \
+  --cq-result {output_dir}/cq/F_M_CQ.filter.tsv \
+  --chrom-length {output_dir}/cq/chromosome_length.tsv \
+  --output {output_dir}/cq/CQ_distribution.png \
+  --html
+
+# 5. 验证图表生成
+ls -lh {output_dir}/cq/CQ_distribution.png
+ls -lh {output_dir}/cq/CQ_distribution.html
+```
+
+验证通过后，更新 `sample_info.csv`（追加 `cq_result`、`chrom_length`、`cq_plot_png`、`cq_plot_html`、`cq_status`）。
+
+### Phase 4: 向用户汇报
+
+**必须**主动向用户输出结构化汇报：
+
+成功时：
+```
+✅ CQ 分析完成
+- 工具: cq-tools
+- 窗口参数: size={windows_size}, step={step_size}
+- CQ 结果: F_M_CQ.filter.tsv ({n_rows} 行)
+- 图表: CQ_distribution.png, CQ_distribution.html
+- 基因注释: {CQ_specific_genes.tsv 或 "未提供 GFF3"}
+- sample_info.csv 已更新
+```
+
+失败时：
+```
+❌ CQ 分析失败
+- 错误信息: [从 CQ_run.log 提取最后 5 行]
+- 建议: [根据 Common Pitfalls 给出修复建议，如检查 BAM 索引、内存等]
+```
+
+---
+
 ## CPM 计算原理
 
 为确保不同测序深度的样本间覆盖度可比，脚本对每个窗口的 reads 数进行 **CPM (Counts Per Million)** 标准化。

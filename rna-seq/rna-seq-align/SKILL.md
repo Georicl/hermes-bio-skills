@@ -196,6 +196,93 @@ STAR \
   --outFileNamePrefix {output_dir}/align/{sample_name}_
 ```
 
+## Execution Protocol
+
+当比对预计运行时间 > 5 分钟时（多样本或大基因组），使用以下流程：
+
+### Phase 1: 后台启动
+
+使用 Bash 工具 `is_background: true` 启动比对命令，或使用 nohup：
+
+```bash
+# HISAT2 示例
+nohup hisat2 \
+  -p {threads} \
+  -x {index_dir}/genome \
+  -1 {input_r1} -2 {input_r2} \
+  --new-summary \
+  --rg-id={sample_name} --rg=SM:{sample_name} \
+  2> {output_dir}/align/{sample_name}_align.log | \
+samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam &
+
+echo $! > {output_dir}/align/{sample_name}.pid
+```
+
+批量模式下，为每个样本启动后台进程，或串行执行（取决于内存）。
+
+### Phase 2: 轮询检测
+
+每隔 2-5 分钟检查进程状态：
+
+```bash
+PID=$(cat {output_dir}/align/{sample_name}.pid)
+if kill -0 $PID 2>/dev/null; then
+  echo "Still running (PID: $PID)"
+  tail -3 {output_dir}/align/{sample_name}_align.log
+else
+  echo "Process completed"
+fi
+```
+
+批量模式下，检查所有样本 PID 是否全部结束。
+
+### Phase 3: 产物验证
+
+进程结束后，**立即**执行（不可跳过）：
+
+```bash
+# 1. BAM 文件存在且非空
+ls -lh {output_dir}/align/{sample_name}_sorted.bam
+
+# 2. BAM 完整性
+samtools quickcheck {output_dir}/align/{sample_name}_sorted.bam
+
+# 3. 坐标排序确认
+samtools view -H {output_dir}/align/{sample_name}_sorted.bam | grep "SO:coordinate"
+
+# 4. 解析比对率（HISAT2）
+grep "overall alignment rate" {output_dir}/align/{sample_name}_align.log
+
+# 4b. 解析比对率（STAR）
+grep "Uniquely mapped reads %" {output_dir}/align/{sample_name}_Log.final.out
+```
+
+验证通过后，更新 `sample_info.csv`（追加 `bam_data`、`align_rate`、`align_status`）。
+
+### Phase 4: 向用户汇报
+
+**必须**主动向用户输出结构化汇报：
+
+成功时：
+```
+✅ {sample_name} 比对完成
+- 工具: HISAT2 / STAR
+- 比对率: {align_rate}%
+- 状态: PASS / WARN / FAIL
+- BAM 文件: {path} ({size})
+- sample_info.csv 已更新
+下一步: 可以继续运行 rna-seq-normalize 进行表达定量。
+```
+
+失败时：
+```
+❌ {sample_name} 比对失败
+- 错误信息: [从 align.log 提取最后 5 行]
+- 建议: [根据 Common Pitfalls 给出修复建议]
+```
+
+---
+
 ## Alignment Status 判定规则
 
 | aligner | 条件 | align_status |

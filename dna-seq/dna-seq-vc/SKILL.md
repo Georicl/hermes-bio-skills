@@ -147,6 +147,95 @@ run_deepvariant \
   --num_shards={threads}
 ```
 
+## Execution Protocol
+
+变异检测（GATK HaplotypeCaller / DeepVariant）通常运行 1-24 小时，**必须**使用后台执行流程。
+
+### Phase 1: 后台启动
+
+```bash
+# GATK HaplotypeCaller 示例
+nohup gatk HaplotypeCaller \
+  -R {genome} \
+  -I {output_dir}/vc/{sample_name}_recal.bam \
+  -O {output_dir}/vc/{sample_name}.g.vcf.gz \
+  -ERC GVCF \
+  > {output_dir}/vc/{sample_name}_vc.log 2>&1 &
+
+echo $! > {output_dir}/vc/{sample_name}.pid
+```
+
+```bash
+# DeepVariant 示例
+nohup run_deepvariant \
+  --model_type=WGS \
+  --ref={genome} \
+  --reads={output_dir}/vc/{sample_name}_dedup.bam \
+  --output_gvcf={output_dir}/vc/{sample_name}.g.vcf.gz \
+  --num_shards={threads} \
+  > {output_dir}/vc/{sample_name}_vc.log 2>&1 &
+
+echo $! > {output_dir}/vc/{sample_name}.pid
+```
+
+### Phase 2: 轮询检测
+
+每隔 5-10 分钟检查进程状态（变异检测运行时间长，轮询间隔可适当加大）：
+
+```bash
+PID=$(cat {output_dir}/vc/{sample_name}.pid)
+if kill -0 $PID 2>/dev/null; then
+  echo "Still running (PID: $PID)"
+  tail -3 {output_dir}/vc/{sample_name}_vc.log
+else
+  echo "Process completed"
+fi
+```
+
+### Phase 3: 产物验证
+
+进程结束后，**立即**执行（不可跳过）：
+
+```bash
+# 1. VCF/GVCF 文件存在且非空
+ls -lh {output_dir}/vc/{sample_name}.g.vcf.gz
+
+# 2. VCF 完整性
+bcftools quickcheck {output_dir}/vc/{sample_name}.g.vcf.gz
+
+# 3. 索引文件存在
+ls -lh {output_dir}/vc/{sample_name}.g.vcf.gz.tbi
+
+# 4. VCF header 包含正确样本名
+bcftools query -l {output_dir}/vc/{sample_name}.g.vcf.gz
+```
+
+验证通过后，更新 `sample_info.csv`（追加 `vcf_data`、`vc_status`）。
+
+### Phase 4: 向用户汇报
+
+**必须**主动向用户输出结构化汇报：
+
+成功时：
+```
+✅ {sample_name} 变异检测完成
+- 工具: GATK HaplotypeCaller / DeepVariant
+- VCF 文件: {path} ({size})
+- 索引: {tbi_path}
+- 状态: PASS / WARN / FAIL
+- sample_info.csv 已更新
+下一步: 可进行 VQSR 过滤或 joint calling。
+```
+
+失败时：
+```
+❌ {sample_name} 变异检测失败
+- 错误信息: [从 vc.log 提取最后 5 行]
+- 建议: [根据 Common Pitfalls 给出修复建议]
+```
+
+---
+
 ## Variant Calling Status 判定规则
 
 | 条件 | vc_status |
