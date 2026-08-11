@@ -1,9 +1,12 @@
 ---
-name: heatmap
+name: r-ggplot2/heatmap
 description: >
   Use when generating gene expression heatmaps (Y=Genes, X=Samples),
   microarray, or similar omics data. Produces publication-ready figures with Z-score
   normalization, clustering, and annotation bars.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 category: data-viz
 metadata:
   hermes:
@@ -95,6 +98,7 @@ p <- ggplot(df_long, aes(x = sample, y = gene, fill = expr)) +
 
 ggsave("fig.pdf", width = 15.92, height = 12, unit = "cm")
 ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
+```
 
 ### Step 3 — Annotate groups (optional)
 
@@ -150,7 +154,7 @@ ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
 library(ggplot2)
 library(dplyr)
 library(tidyr)
-library(brewer.pal)
+library(RColorBrewer)
 
 # 1. Prepare data
 mat <- df %>% column_to_rownames(var = "gene") %>% as.matrix()
@@ -180,6 +184,7 @@ p <- ggplot(df_long, aes(x = sample, y = gene, fill = expr)) +
 
 ggsave("fig.pdf", width = 15.92, height = 12, unit = "cm")
 ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
+```
 
 ---
 
@@ -191,7 +196,7 @@ library(dplyr)
 
 # 1. Prepare data
 mat <- df %>% column_to_rownames(var = "gene") %>% as.matrix()
-mat_z <- na.omit(t(scale(t(mat)))
+mat_z <- na.omit(t(scale(t(mat))))
 
 # 2. Annotation
 annotation_col <- data.frame(

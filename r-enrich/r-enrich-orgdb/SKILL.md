@@ -56,7 +56,7 @@ metadata:
 | 参数 | 说明 | 示例 |
 |------|------|------|
 | `go_file` | gene2go 注释文件路径，Tab 分隔 | `/path/to/gene2go.txt` |
-| `kegg_file` | gene2pathway 映射文件路径，Tab 分隔 | `/path/to/gene2pathway.txt` |
+| `kegg_file` | （可选）gene2pathway 映射文件路径，Tab 分隔。仅用于构建完整基因集，KEGG 通路数据不会嵌入 OrgDb | `/path/to/gene2pathway.txt` |
 | `tax_id` | NCBI 分类学 ID（整数） | `9606` |
 | `genus` | 属名（首字母大写） | `"Homo"` |
 | `species` | 种名（小写） | `"sapiens"` |
@@ -74,7 +74,7 @@ gene_001	GO:0003674	ISS
 gene_002	GO:0005575	IEA
 ```
 
-**gene2pathway（必需，2 列）**：
+**gene2pathway（可选，2 列，仅用于构建完整基因集，KEGG 通路数据不会嵌入 OrgDb）**：
 ```
 GID	PATHWAY
 gene_001	path:00010
@@ -195,17 +195,22 @@ stopifnot(ncol(go_data) == 3)
 go_data <- unique(go_data)
 cat(sprintf("GO entries: %d (after dedup)\n", nrow(go_data)))
 
-# ── 3. Read KEGG annotation ──
-kegg_data <- read.table(kegg_file, header = FALSE, sep = "\t",
-                         stringsAsFactors = FALSE, quote = "", comment.char = "")
-colnames(kegg_data) <- c("GID", "PATHWAY")
-stopifnot(ncol(kegg_data) == 2)
-
-kegg_data <- unique(kegg_data)
-cat(sprintf("KEGG entries: %d (after dedup)\n", nrow(kegg_data)))
+# ── 3. Read KEGG annotation (optional, only for building complete gene set) ──
+if (!is.null(kegg_file) && file.exists(kegg_file)) {
+  kegg_data <- read.table(kegg_file, header = FALSE, sep = "\t",
+                           stringsAsFactors = FALSE, quote = "", comment.char = "")
+  colnames(kegg_data) <- c("GID", "PATHWAY")
+  stopifnot(ncol(kegg_data) == 2)
+  kegg_data <- unique(kegg_data)
+  cat(sprintf("KEGG entries: %d (after dedup)\n", nrow(kegg_data)))
+  kegg_gids <- kegg_data$GID
+} else {
+  kegg_gids <- character(0)
+  cat("KEGG file not provided or not found, skipping\n")
+}
 
 # ── 4. Build gene_info ──
-all_gids <- unique(c(go_data$GID, kegg_data$GID))
+all_gids <- unique(c(go_data$GID, kegg_gids))
 cat(sprintf("Total unique genes: %d\n", length(all_gids)))
 
 if (!is.null(gene_info_file)) {

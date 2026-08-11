@@ -1,11 +1,14 @@
 ---
-name: pop-structure
+name: r-ggplot2/pop-structure
 description: >
   Use when generating population structure stacked bar plots from ADMIXTURE or similar
   ancestry inference results. Takes a label file (sample IDs) plus a directory of Q files
   (one per K value), then produces a single multi-population, multi-K facet plot in one
   call. Suitable for visualizing genetic ancestry structure across populations and K values
   simultaneously.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 category: data-viz
 metadata:
   hermes:

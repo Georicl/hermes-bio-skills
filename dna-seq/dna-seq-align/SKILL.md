@@ -1,6 +1,6 @@
 ---
 name: dna-seq-align
-description: Use when aligning DNA-seq FASTQ files to a reference genome using BWA-MEM2. Performs QC (FastP) and alignment, outputs sorted BAM.
+description: Use when aligning DNA-seq FASTQ files to a reference genome using BWA-MEM2. Outputs sorted BAM.
 version: 1.0.0
 author: Yang Xiang
 license: MIT
@@ -10,13 +10,14 @@ metadata:
     related_skills: [dna-seq, dna-seq-vc]
 ---
 
-# DNA-seq Step 1: QC + Alignment
+# DNA-seq Step 1: Alignment
 
 ## Overview
 
-对 raw FASTQ 进行和比对。
+对 clean FASTQ 进行比对。
 
 - 比对工具：**BWA-MEM2**
+- 输入：clean FASTQ（由上游 QC 步骤或用户提供）
 - 输出：坐标排序 BAM
 - 按需构建基因组索引，缓存于 `output_dir/index/{genome_name}/`
 
@@ -119,8 +120,7 @@ sample2,/data/raw/sample2_R1.fastq.gz,/data/raw/sample2_R2.fastq.gz,/data/align/
 bwa-mem2 mem -t {threads} \
   -R "@RG\tID:{sample_name}\tSM:{sample_name}" \
   {index_dir}/genome \
-  {output_dir}/align/{sample_name}_clean_1.fastq.gz \
-  {output_dir}/align/{sample_name}_clean_2.fastq.gz | \
+  {input_r1} {input_r2} | \
 samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam
 ```
 
@@ -132,7 +132,7 @@ samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam
 bwa-mem2 mem -t {threads} \
   -R "@RG\tID:{sample_name}\tSM:{sample_name}" \
   {index_dir}/genome \
-  {output_dir}/align/{sample_name}_clean_1.fastq.gz | \
+  {input_r1} | \
 samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam
 ```
 

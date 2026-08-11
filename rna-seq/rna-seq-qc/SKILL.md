@@ -3,6 +3,7 @@ name: rna-seq-qc
 description: Use when running RNA-seq quality control and filtering of raw FASTQ files using fastp. Outputs clean reads and appends QC results to sample_info.csv.
 version: 1.0.0
 author: Yang Xiang
+license: MIT
 metadata:
   hermes:
     tags: [rna-seq, qc, fastp, ngs]

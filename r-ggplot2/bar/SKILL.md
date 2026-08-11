@@ -4,6 +4,9 @@ description: >
   Use when generating grouped bar charts with error bars and significance brackets
   (asterisks marked with black horizontal lines connecting groups). For gene expression,
   qPCR, or any comparative group data.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 category: data-viz
 metadata:
   hermes:

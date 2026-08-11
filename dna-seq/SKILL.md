@@ -10,7 +10,7 @@ license: MIT
 metadata:
   hermes:
     tags: [dna-seq, wgs, alignment, variant-calling, bwa-mem2, gatk]
-    related_skills: [dna-seq-align, dna-seq-vc]
+    related_skills: [dna-seq-align, dna-seq-vc, dna-seq-cq]
 ---
 
 # DNA-seq: Alignment + Variant Calling
@@ -44,6 +44,7 @@ DNA-seq WGS的变异分析包含两个核心步骤：
 
 - **`dna-seq-align`**：BWA-MEM2 比对
 - **`dna-seq-vc`**：Post-alignment 处理 + Variant Calling
+- **`dna-seq-cq`**（可选）：CQ 性别特异区分析（需雌雄配对 BAM）
 
 ## Common Pitfalls
 

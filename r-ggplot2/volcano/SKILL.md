@@ -1,9 +1,12 @@
 ---
-name: volcano
+name: r-ggplot2/volcano
 description: >
   Use when generating differential expression volcano plots (DEG visualization) from RNA-seq
   or similar omics data. Produces publication-ready figures with significance (P-value /
   adjusted P-value) on Y-axis and fold change on X-axis, with optional gene labeling.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 category: data-viz
 metadata:
   hermes:
@@ -25,7 +28,7 @@ thresholds in both dimensions are typically labeled as DEGs.
   Works with DESeq2, edgeR, limma, or any DEG tool output.
 - **Optional columns**: `padj` (adjusted P-value), `Sig` (significance label: Up/Down/NS),
   `baseMean` (for point size).
-- **Output**: PDF + TIFF pair at 15.92 × 10 cm, 300 DPI for TIFF.
+- **Output**: PDF + TIFF pair at 15.92 × 12 cm, 300 DPI for TIFF.
 
 ## Workflow
 
@@ -181,5 +184,5 @@ ggsave("fig.tiff", width = 15.92, height = 12, unit = "cm", dpi = 300)
 - [ ] Up genes colored red, Down genes colored blue, NS genes grey
 - [ ] Legend shows only "Up" and "Down" (no NS if suppressed)
 - [ ] Top DEG genes labeled without overlapping
-- [ ] Figure exports as `fig.pdf` + `fig.tiff`, 15.92 × 10 cm, 300 DPI for TIFF
+- [ ] Figure exports as `fig.pdf` + `fig.tiff`, 15.92 × 12 cm, 300 DPI for TIFF
 - [ ] Plot renders as square (1:1 aspect ratio)

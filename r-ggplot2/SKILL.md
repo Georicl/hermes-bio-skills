@@ -1,6 +1,11 @@
 ---
 name: r-ggplot2
-description: R ggplot2 based data visualization for publication-level figures. Supports dynamic plot generation for any chart type and pre-built specialized plots (heatmap, volcano).
+description: >
+  Use when generating publication-ready data visualizations with R ggplot2.
+  Supports dynamic plot generation for any chart type and pre-built specialized plots.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 ---
 
 # r-ggplot2 — R Data Visualization Skill

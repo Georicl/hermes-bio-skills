@@ -3,6 +3,7 @@ name: rna-seq-dea
 description: Use when performing differential expression analysis (DEA) on RNA-seq raw count data using PyDESeq2. Supports multi-threading, dynamic group assignment, and generates result tables and visualization plots in group-specific directories.
 version: 1.1.0
 author: Yang Xiang
+license: MIT
 metadata:
   hermes:
     tags: [rna-seq, dea, pydeseq2, python, differential-expression]

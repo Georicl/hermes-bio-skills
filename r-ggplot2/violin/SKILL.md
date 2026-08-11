@@ -4,6 +4,9 @@ description: >
   Use when generating violin plots with overlayed jitter points and significance
   brackets (asterisks marked with black horizontal lines connecting groups). For
   expression distribution comparison between groups.
+version: 1.0.0
+author: Yang Xiang
+license: MIT
 category: data-viz
 metadata:
   hermes:
