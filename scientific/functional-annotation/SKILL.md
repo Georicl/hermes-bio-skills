@@ -7,7 +7,7 @@ description: >
   Blast2GO (BLAST + GO mapping), and Trinotate (transcriptome-specific annotation).
   Produces annotation tables ready for pathway-enrichment downstream analysis.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,35 +19,45 @@ metadata:
 
 ## Overview
 
-为非模式生物的预测基因或转录本分配功能注释，包括 GO terms、KEGG 通路、蛋白质结构域和直系同源群。本技能覆盖四种主流注释工具，并将结果整合为统一的注释表，直接作为 `pathway-enrichment` 技能的 gene ID 映射输入。
+Assign functional annotations (GO terms, KEGG pathways, protein domains, and
+ortholog groups) to predicted genes or transcripts from non-model organisms.
+This skill covers four mainstream annotation tools and integrates their results
+into a unified annotation table that serves directly as the gene ID mapping
+input for the `pathway-enrichment` skill.
 
-核心能力：
-- **eggNOG-mapper v2**：基于直系同源群的快速注释，直接获得 GO/KEGG/COG
-- **InterProScan**：扫描 13+ 蛋白质数据库（Pfam, SMART, PROSITE, PANTHER, Gene3D, TIGRFAM 等），分配 GO terms 和蛋白结构域
-- **Trinotate**：转录组专用注释流水线，整合 BLAST、HMMER、SignalP、tmHMM，输出 SQLite 报告
-- **Blast2GO**：BLAST 比对 + GO 映射 + 注释（GUI + CLI），适合备选方案
+Core capabilities:
+- **eggNOG-mapper v2**: fast orthology-based annotation yielding GO/KEGG/COG
+- **InterProScan**: scans 13+ protein databases (Pfam, SMART, PROSITE, PANTHER,
+  Gene3D, TIGRFAM, etc.) assigning GO terms and protein domains
+- **Trinotate**: transcriptome-specific annotation pipeline integrating BLAST,
+  HMMER, SignalP, tmHMM, with a SQLite report
+- **Blast2GO**: BLAST + GO mapping + annotation (GUI + CLI), a backup option
 
-**非模式生物关键点：** 这些工具不依赖物种特异性数据库。eggNOG-mapper 通过直系同源群映射 GO/KEGG，InterProScan 基于蛋白结构域分配 GO——两者均为物种无关的注释策略。典型注释率为 40-70%，这是正常现象而非错误。
+**Key point for non-model organisms:** these tools do not depend on
+species-specific databases. eggNOG-mapper maps GO/KEGG via ortholog groups and
+InterProScan assigns GO via protein domains — both species-agnostic annotation
+strategies. A typical annotation rate of 40-70% is normal, not an error.
 
 ## When to Use
 
-- 基因组或转录组组装后，对预测基因进行功能注释
-- 非模式生物需要 GO terms、KEGG 通路、蛋白结构域注释
-- 为 `pathway-enrichment` 富集分析构建 gene ID 映射表
-- Trinity 转录组组装后需要系统性注释（Trinotate）
-- 需要比较多种注释工具的结果以提高覆盖率
-- 需要 ortholog group 信息用于比较基因组学
+- Annotating predicted genes after genome or transcriptome assembly
+- Non-model organisms needing GO terms, KEGG pathways, and protein domain
+  annotations
+- Building gene ID mapping tables for `pathway-enrichment` analysis
+- Systematic annotation after Trinity transcriptome assembly (Trinotate)
+- Comparing multiple annotation tools to improve coverage
+- Ortholog group information for comparative genomics
 
-**不适用于：**
-- 组装完整性评估（使用 `busco-assessment` 技能）
-- 差异表达分析（使用 `pydeseq2` 技能）
-- 富集分析本身（使用 `pathway-enrichment` 技能）
-- 基因组结构注释（基因预测使用 BRAK / Augustus，超出本技能范围）
-- 变异位点的功能注释（使用 VEP / SnpEff）
+**Not suitable for:**
+- Assembly completeness assessment (use the `busco-assessment` skill)
+- Differential expression analysis (use the `pydeseq2` skill)
+- Enrichment analysis itself (use the `pathway-enrichment` skill)
+- Genome structural annotation (gene prediction uses BRAKER/Augustus, out of scope)
+- Functional annotation of variants (use VEP / SnpEff)
 
 ## Installation
 
-### eggNOG-mapper（推荐首选）
+### eggNOG-mapper (recommended first choice)
 
 ```bash
 mamba create -n functional-annotation -y \
@@ -59,7 +69,8 @@ mamba activate functional-annotation
 download_eggnog_data.py --data_dir /path/to/eggnog_db
 ```
 
-> eggNOG-mapper 数据库约 15-30 GB。建议存放在共享存储路径，多项目复用。
+> The eggNOG-mapper database is about 15-30 GB. Store it on shared storage for
+> reuse across projects.
 
 ### InterProScan
 
@@ -75,7 +86,8 @@ cd interproscan-5-*
 python3 setup.py -f interproscan.properties
 ```
 
-> InterProScan 依赖 Java 8、Python 3 以及多个本地二进制。手动安装时确认 `interproscan.sh` 可正常执行。
+> InterProScan depends on Java 8, Python 3 and several native binaries. When
+> installing manually, confirm `interproscan.sh` runs correctly.
 
 ### Trinotate
 
@@ -94,20 +106,21 @@ mamba install -c bioconda diamond  # 加速 BLAST 步骤
 
 ## Workflow
 
-### 分析决策路由
+### Analysis decision routing
 
-| 场景 | 工具 | 原因 |
-|------|------|------|
-| 快速全基因组规模注释 | eggNOG-mapper | 速度最快，覆盖 GO/KEGG/COG |
-| 全面蛋白结构域分析 | InterProScan | 13+ 数据库，最全面的 domain 覆盖 |
-| 转录组注释（Trinity 输出） | Trinotate | 整合 BLAST + HMMER + SignalP + tmHMM |
-| 需要 KEGG 通路分配 | eggNOG-mapper | 直接输出 KEGG pathway 映射 |
-| 构建 pathway-enrichment 的 proxy mapping | eggNOG-mapper + polars | 生成标准化映射表 |
-| 非标准物种、eggNOG 无覆盖 | InterProScan + BLAST 近缘物种 | 不依赖 ortholog 群 |
+| Scenario | Tool | Reason |
+|----------|------|--------|
+| Fast genome-scale annotation | eggNOG-mapper | Fastest, covers GO/KEGG/COG |
+| Comprehensive protein domain analysis | InterProScan | 13+ databases, broadest domain coverage |
+| Transcriptome annotation (Trinity output) | Trinotate | Integrates BLAST + HMMER + SignalP + tmHMM |
+| KEGG pathway assignment needed | eggNOG-mapper | Direct KEGG pathway mapping output |
+| Building proxy mapping for pathway-enrichment | eggNOG-mapper + polars | Standardized mapping table |
+| Non-standard species, no eggNOG coverage | InterProScan + BLAST against relatives | Does not rely on ortholog groups |
 
-### Step 1: eggNOG-mapper（首选，快速注释）
+### Step 1: eggNOG-mapper (preferred, fast annotation)
 
-eggNOG-mapper v2 通过 Diamond 将 query 蛋白映射到 eggNOG ortholog groups，推导 GO/KEGG/COG 注释。
+eggNOG-mapper v2 maps query proteins to eggNOG ortholog groups via Diamond and
+derives GO/KEGG/COG annotations.
 
 ```bash
 # 指定分类范围以提高精度（推荐）
@@ -147,9 +160,11 @@ kegg_n = eggnog_df.filter(pl.col("kegg_pathways") != "-").shape[0]
 print(f"GO: {go_n / total:.1%}, KEGG: {kegg_n / total:.1%} ({total} genes)")
 ```
 
-### Step 2: InterProScan（全面蛋白结构域分析）
+### Step 2: InterProScan (comprehensive protein domain analysis)
 
-InterProScan 扫描蛋白序列 against Pfam、SMART、PROSITE、PANTHER、Gene3D、TIGRFAM、SUPERFAMILY、CATH-Gene3D、PRINTS、ProDom、UniRule、HAMAP、SFLD 等 13+ 数据库。
+InterProScan scans protein sequences against 13+ databases: Pfam, SMART,
+PROSITE, PANTHER, Gene3D, TIGRFAM, SUPERFAMILY, CATH-Gene3D, PRINTS, ProDom,
+UniRule, HAMAP, SFLD.
 
 ```bash
 # 基本运行（-goterms 获取 GO terms，-iprlookup 获取 InterPro 描述，-pa 获取 Pathway）
@@ -208,9 +223,10 @@ ips_summary.write_csv("interproscan_annotation.csv")
 print(ips_df.group_by("analysis").len().sort("len", descending=True))
 ```
 
-### Step 3: Trinotate（转录组专用注释流水线）
+### Step 3: Trinotate (transcriptome-specific annotation pipeline)
 
-Trinotate 是面向 Trinity 转录组组装的一站式注释流水线，整合多个注释工具并将结果汇入 SQLite 数据库。
+Trinotate is a one-stop annotation pipeline for Trinity transcriptome
+assemblies, integrating multiple annotation tools into a SQLite database.
 
 ```bash
 # 1. 初始化 SQLite 数据库
@@ -257,9 +273,10 @@ annotation = trinotate_df.select(
 annotation.write_csv("trinotate_annotation.csv")
 ```
 
-### Step 4: Blast2GO（备选方案）
+### Step 4: Blast2GO (backup option)
 
-当 eggNOG-mapper 覆盖率不足或目标物种缺乏 ortholog 群覆盖时，使用 BLAST + GO mapping 作为补充。
+Use BLAST + GO mapping as a supplement when eggNOG-mapper coverage is
+insufficient or the target species lacks ortholog group coverage.
 
 ```bash
 # Diamond BLASTP against nr（代替传统 BLAST 提速 100x+）
@@ -292,9 +309,10 @@ print(f"BLAST best hits: {len(best_hits)}")
 best_hits.select("query_id", "subject_id", "evalue", "pident").write_csv("blast_best_hits.csv")
 ```
 
-### Step 5: 多工具结果合并（polars）
+### Step 5: Merge multi-tool results (polars)
 
-将 eggNOG-mapper 和 InterProScan 的注释结果合并为统一注释表，提高 GO 和 domain 覆盖率。
+Merge eggNOG-mapper and InterProScan annotations into a unified table to raise
+GO and domain coverage.
 
 ```python
 import polars as pl
@@ -351,9 +369,10 @@ for col, label in [("go_terms", "GO"), ("kegg_pathways", "KEGG"), ("pfam_domains
     print(f"  {label}: {n} ({n / total:.1%})")
 ```
 
-### Step 6: 构建 Gene ID Mapping 表（供 pathway-enrichment 使用）
+### Step 6: Build the gene ID mapping table (for pathway-enrichment)
 
-将注释结果转化为 `pathway-enrichment` 所需的 gene ID 映射格式。
+Convert annotation results into the gene ID mapping format required by
+`pathway-enrichment`.
 
 ```python
 import polars as pl
@@ -396,73 +415,92 @@ ranked = (
 ranked.write_csv("gene_rank.rnk", separator="\t", include_header=False)
 ```
 
-### 标准化输出格式
+### Standardized output format
 
-所有注释结果最终合并为以下统一格式的注释表：
+All annotation results are merged into the following unified annotation table:
 
-| 列名 | 类型 | 说明 | 来源 |
-|------|------|------|------|
-| `query_id` | str | 原始 gene/transcript ID | 所有工具 |
-| `gene_symbol` | str | 基因符号（如 `hspa1a`） | eggNOG Preferred_name |
-| `go_terms` | str | GO terms，逗号分隔 | eggNOG + InterProScan 并集 |
-| `kegg_pathways` | str | KEGG 通路 ID，逗号分隔 | eggNOG KEGG_Pathway |
-| `pfam_domains` | str | Pfam 结构域 ID，逗号分隔 | eggNOG + InterProScan |
+| Column | Type | Description | Source |
+|--------|------|-------------|--------|
+| `query_id` | str | Original gene/transcript ID | all tools |
+| `gene_symbol` | str | Gene symbol (e.g. `hspa1a`) | eggNOG Preferred_name |
+| `go_terms` | str | GO terms, comma-separated | eggNOG + InterProScan union |
+| `kegg_pathways` | str | KEGG pathway IDs, comma-separated | eggNOG KEGG_Pathway |
+| `pfam_domains` | str | Pfam domain IDs, comma-separated | eggNOG + InterProScan |
 | `eggnog_og` | str | eggNOG ortholog group | eggNOG |
-| `description` | str | 功能描述文本 | eggNOG Description |
+| `description` | str | Functional description text | eggNOG Description |
 
 ## Common Pitfalls
 
-1. **注释率低误认为失败** → 非模式生物的注释率通常 40-70%，这是正常范围。eggNOG-mapper 覆盖率取决于物种在 eggNOG 数据库中的代表性。低覆盖率时应补充 InterProScan 结果。
+1. **Mistaking a low annotation rate for failure** → 40-70% is the normal range
+   for non-model organisms. eggNOG-mapper coverage depends on the species'
+   representation in the eggNOG database. Supplement with InterProScan when
+   coverage is low.
 
-2. **eggNOG-mapper 数据库路径错误** → `--data_dir` 必须指向已下载并解压的 eggNOG 数据库目录。首次使用需运行 `download_eggnog_data.py`，数据库约 15-30 GB。
+2. **Wrong eggNOG-mapper database path** → `--data_dir` must point to the
+   downloaded and extracted eggNOG database directory. First use requires
+   `download_eggnog_data.py`; the database is 15-30 GB.
 
-3. **InterProScan Java 版本不兼容** → InterProScan 5 需要 Java 8 或 Java 11。使用 Java 17+ 可能导致启动失败。确认 `java -version` 输出匹配。
+3. **InterProScan Java version incompatibility** → InterProScan 5 needs Java 8
+   or Java 11. Java 17+ may fail to start. Confirm `java -version` matches.
 
-4. **InterProScan 内存不足** → 大规模蛋白集（>100,000 条序列）需要 16+ GB 内存。可通过 `--appl` 参数限制分析的数据库数量来降低内存需求。
+4. **InterProScan out of memory** → large protein sets (>100,000 sequences)
+   need 16+ GB RAM. Limit the analyzed databases with `--appl` to reduce memory.
 
-5. **eggNOG 的 `--tax_scope` 参数被忽略** → 指定 `--tax_scope` 可以限制 ortholog 搜索范围，提高注释精度。对水生动物建议使用 `metazoa` 或 `vertebrata`。
+5. **eggNOG `--tax_scope` ignored** → specifying `--tax_scope` restricts the
+   ortholog search scope and improves annotation precision. For aquatic animals,
+   use `metazoa` or `vertebrata`.
 
-6. **Trinotate SQLite 报告未包含所有注释步骤** → Trinotate 要求每个步骤（BLAST、HMMER、SignalP 等）单独加载到 SQLite。遗漏任一步骤会导致报告中缺少相应注释列。
+6. **Trinotate SQLite report missing annotation steps** → Trinotate requires
+   each step (BLAST, HMMER, SignalP, etc.) to be loaded into SQLite separately.
+   Skipping any step leaves the corresponding annotation columns missing.
 
-7. **GO terms 去重不彻底** → 多个工具可能分配相同的 GO term。合并时必须对 GO terms 去重，否则下游富集分析会出现重复计数。使用 polars 的 `.unique()` 处理。
+7. **GO terms not fully deduplicated** → multiple tools may assign the same GO
+   term. Deduplicate GO terms when merging, otherwise downstream enrichment
+   counts duplicates. Use polars `.unique()`.
 
-8. **BLAST e-value 阈值过松** → 使用 BLAST 做功能注释转移时，e-value 阈值建议 1e-5 或更严格。过松的阈值（如 1e-3）会引入假阳性注释。
+8. **BLAST e-value threshold too relaxed** → for BLAST-based function transfer,
+   use an e-value of 1e-5 or stricter. Relaxed thresholds (e.g. 1e-3) introduce
+   false-positive annotations.
 
-9. **gene_symbol 存在一对多映射** → 一个 query 可能匹配多个 ortholog，导致 gene_symbol 含逗号分隔的多个值。构建富集分析映射表时必须拆分或选择最佳匹配。
+9. **One-to-many gene_symbol mappings** → one query may match multiple
+   orthologs, producing comma-separated gene_symbol values. Split or select the
+   best match when building enrichment mapping tables.
 
-10. **未记录工具版本和数据库版本** → eggNOG 数据库和 InterProScan 数据库版本定期更新，注释结果可能因版本不同而不同。论文中须报告工具版本和数据库版本。
+10. **Tool and database versions not recorded** → eggNOG and InterProScan
+    databases update periodically and annotation results may differ across
+    versions. Report tool and database versions in papers.
 
 ## Verification Checklist
 
-### 数据准备
+### Data preparation
 
-- [ ] 输入蛋白质 FASTA 文件格式正确（无特殊字符、无空序列）
-- [ ] eggNOG 数据库已下载且路径正确
-- [ ] InterProScan 安装完整且 `interproscan.sh --version` 可正常输出
+- [ ] Input protein FASTA format correct (no special characters, no empty sequences)
+- [ ] eggNOG database downloaded and path correct
+- [ ] InterProScan installation complete; `interproscan.sh --version` runs
 
 ### eggNOG-mapper
 
-- [ ] `.emapper.annotations` 文件已生成且行数与输入基因数一致
-- [ ] `eggNOG_OGs` 列非空（至少部分基因有 ortholog group 分配）
-- [ ] GO terms 和 KEGG pathways 列已提取
-- [ ] 注释率已记录（如"58% of genes received GO annotation"）
+- [ ] `.emapper.annotations` generated with row count matching input gene count
+- [ ] `eggNOG_OGs` column non-empty (at least some genes assigned ortholog groups)
+- [ ] GO terms and KEGG pathways columns extracted
+- [ ] Annotation rate recorded (e.g. "58% of genes received GO annotation")
 
 ### InterProScan
 
-- [ ] TSV 输出文件行数合理（通常 > 输入基因数，因一个基因可有多个 domain hit）
-- [ ] `go_terms` 和 `interpro_acc` 列有内容
-- [ ] 使用了 `-goterms` 和 `-iprlookup` 标志以获取 GO terms 和 InterPro 描述
+- [ ] TSV output row count reasonable (usually > input gene count, one gene can have multiple domain hits)
+- [ ] `go_terms` and `interpro_acc` columns populated
+- [ ] `-goterms` and `-iprlookup` flags used for GO terms and InterPro descriptions
 
-### Trinotate（如使用）
+### Trinotate (if used)
 
-- [ ] SQLite 数据库包含 BLAST、HMMER 等所有加载步骤的结果
-- [ ] annotation report 已生成且包含关键注释列
-- [ ] signal peptide 和 transmembrane 预测结果已纳入
+- [ ] SQLite database contains results from all loaded steps (BLAST, HMMER, etc.)
+- [ ] Annotation report generated with key annotation columns
+- [ ] Signal peptide and transmembrane predictions included
 
-### 合并与映射
+### Merging and mapping
 
-- [ ] 合并后注释表包含 7 列标准化格式（query_id, gene_symbol, go_terms, kegg_pathways, pfam_domains, eggnog_og, description）
-- [ ] GO terms 已去重（eggNOG + InterProScan 并集）
-- [ ] gene ID mapping 表中 gene_symbol 无重复（已去重）
-- [ ] 映射率已记录并与 `pathway-enrichment` 技能的预期输入匹配
-- [ ] ranked gene list（.rnk）无重复 gene_symbol，按 log2FC 降序排列
+- [ ] Merged annotation table has the 7 standardized columns (query_id, gene_symbol, go_terms, kegg_pathways, pfam_domains, eggnog_og, description)
+- [ ] GO terms deduplicated (eggNOG + InterProScan union)
+- [ ] gene_symbol deduplicated in the gene ID mapping table
+- [ ] Mapping rate recorded and matching the expected input of the `pathway-enrichment` skill
+- [ ] Ranked gene list (.rnk) has no duplicate gene_symbol and is sorted by log2FC descending

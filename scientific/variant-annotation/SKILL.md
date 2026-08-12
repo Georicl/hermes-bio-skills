@@ -6,7 +6,7 @@ description: >
   database build from GFF/GTF for non-model organisms, effect annotation,
   and affected-gene extraction for downstream enrichment analysis.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -18,23 +18,30 @@ metadata:
 
 ## Overview
 
-对变异检测产出的 VCF 进行功能注释，判断每个位点的变异效应（同义/错义/移码/剪接位点/上游/下游/基因间区等）。核心工具 **SnpEff**（轻量、支持非模式物种自定义数据库构建），**VEP** 为可选替代（模式物种、需要 Ensembl 生态时）。
+Annotate the VCF produced by variant calling with functional effects, classifying
+each variant's effect (synonymous/missense/frameshift/splice site/upstream/
+downstream/intergenic, etc.). Core tool: **SnpEff** (lightweight, supports custom
+database construction for non-model species); **VEP** is the optional alternative
+(for model species needing the Ensembl ecosystem).
 
-- 输入：VCF（来自 `variant-calling` 的过滤后输出）
-- 输出：带 ANN 字段的注释 VCF + 效应分类统计 + 受影响基因列表
+- Input: VCF (filtered output from `variant-calling`)
+- Output: annotated VCF with the ANN field + effect-class statistics + affected
+  gene list
 
-注释后的受影响基因列表可直接作为 `pathway-enrichment` / `functional-annotation` 的输入，实现"变异 → 基因 → 功能"链路。
+The affected gene list feeds directly into `pathway-enrichment` /
+`functional-annotation`, completing the "variant → gene → function" chain.
 
 ## When to Use
 
-- 变异检测完成后需要注释功能效应
-- 需要提取受影响基因列表用于下游富集分析
-- 非模式物种已有 GFF/GTF 注释文件（自建 SnpEff 数据库）
+- Functional effect annotation is needed after variant calling
+- Extracting affected gene lists for downstream enrichment analysis
+- A GFF/GTF annotation file exists for a non-model species (custom SnpEff
+  database build)
 
-**不适用于：**
-- 变异检测本身（使用 `variant-calling`）
-- 群体遗传分析（使用 `population-genetics`）
-- 基因/转录本层面的功能注释（使用 `functional-annotation`）
+**Not suitable for:**
+- Variant calling itself (use `variant-calling`)
+- Population genetics analysis (use `population-genetics`)
+- Functional annotation at the gene/transcript level (use `functional-annotation`)
 
 ## Installation
 
@@ -44,63 +51,63 @@ mamba create -n variant-annotation -y \
   snpeff snpsift bcftools tabix
 mamba activate variant-annotation
 
-# 验证
+# verify
 snpEff -version
 
-# VEP（可选，仅模式物种需要时）
+# VEP (optional, only when model-species support is needed)
 # mamba install -c bioconda ensembl-vep
 ```
 
-## 数据库准备
+## Database Preparation
 
-### Mode A — 模式物种（下载现成数据库）
+### Mode A — model species (download a ready-made database)
 
 ```bash
-# 列出可用数据库（含基因组版本）
+# list available databases (with genome versions)
 snpEff databases | grep -iE "GRCh38|GRCm39" | head -5
 
-# 下载并安装（如人类 GRCh38.105）
+# download and install (e.g. human GRCh38.105)
 snpEff download GRCh38.105 -v
 ```
 
-### Mode B — 非模式物种（从 GFF/GTF 自建，推荐）
+### Mode B — non-model species (build from GFF/GTF, recommended)
 
 ```bash
-# 1. 在 snpEff.config 中添加物种定义（追加到配置文件末尾）：
-#    # 物种名使用小写，避免与现成数据库冲突
+# 1. Add the species definition to snpEff.config (append to the end of the file):
+#    # use a lowercase species name to avoid conflicts with ready-made databases
 #    sp.{species_name}.genome : {species_name}
 
-# 2. 构建数据库（GFF3 用 -gff3；GTF 用 -gtf22）
+# 2. Build the database (GFF3 with -gff3; GTF with -gtf22)
 snpEff build -gff3 -v {species_name}
 ```
 
-> **自建要求**：FASTA 与 GFF/GTF 的序列 ID 必须**完全一致**。
-> 构建前用 `grep "^>" {genome}.fa` 与 GFF 第 1 列逐条核对；
-> 不一致时用 `seqkit replace` 统一命名。
+> **Build requirements**: FASTA and GFF/GTF sequence IDs must match **exactly**.
+> Before building, cross-check `grep "^>" {genome}.fa` against the first column
+> of the GFF; if inconsistent, unify naming with `seqkit replace`.
 
 ## Input
 
-| 参数 | 说明 |
-|------|------|
-| `input_vcf` | 待注释 VCF（建议为 variant-calling 过滤后输出） |
-| `database` | SnpEff 数据库名（Mode A: 如 `GRCh38.105`；Mode B: 自定义 `{species_name}`） |
-| `genome` | 参考基因组 FASTA（Mode B 构建数据库时需要） |
-| `annotation_gff` | GFF/GTF 注释文件（Mode B 构建数据库时需要） |
-| `output_dir` | 输出目录 |
-| `threads` | 线程数（SnpEff 使用 `-t`） |
+| Parameter | Description |
+|-----------|-------------|
+| `input_vcf` | VCF to annotate (preferably the filtered output of variant-calling) |
+| `database` | SnpEff database name (Mode A: e.g. `GRCh38.105`; Mode B: custom `{species_name}`) |
+| `genome` | Reference genome FASTA (needed for Mode B database build) |
+| `annotation_gff` | GFF/GTF annotation file (needed for Mode B database build) |
+| `output_dir` | Output directory |
+| `threads` | Thread count (SnpEff uses `-t`) |
 
 ## Output
 
 ```
 output_dir/
-├── {sample}.ann.vcf.gz          ← 注释 VCF（INFO/ANN 字段）
-├── {sample}.ann.vcf.gz.tbi      ← 索引
-├── snpEff_summary.html          ← 效应分类统计（变异类型/影响级别/功能类别）
-├── snpEff_genes.txt             ← 基因级影响统计
-└── affected_genes.tsv           ← 受影响基因列表（下游富集输入）
+├── {sample}.ann.vcf.gz          ← annotated VCF (INFO/ANN field)
+├── {sample}.ann.vcf.gz.tbi      ← index
+├── snpEff_summary.html          ← effect-class statistics (variant type/impact/functional class)
+├── snpEff_genes.txt             ← per-gene impact statistics
+└── affected_genes.tsv           ← affected gene list (for downstream enrichment)
 ```
 
-### ANN 字段格式（`|` 分隔，共 16 个子字段）
+### ANN field format (`|`-separated, 16 sub-fields)
 
 ```
 Allele | Annotation | Annotation_Impact | Gene_Name | Gene_ID | Feature_Type |
@@ -108,25 +115,26 @@ Feature_ID | Transcript_BioType | Rank | HGVS.c | HGVS.p | cDNA_pos |
 cds_pos | aa_pos | Distance | ERRORS
 ```
 
-> 常用子字段：**Gene_Name（第 4 个）**、**Gene_ID（第 5 个）**、Annotation（第 2 个）。
+> Commonly used sub-fields: **Gene_Name (4th)**, **Gene_ID (5th)**, Annotation (2nd).
 
 ## One-Shot Recipe
 
-### 1. 运行注释
+### 1. Run annotation
 
 ```bash
 snpEff ann -v -t {threads} {database} {input_vcf} \
   > {output_dir}/{sample}.ann.vcf
 
-# 压缩 + 索引
+# compress + index
 bgzip {output_dir}/{sample}.ann.vcf
 tabix -p vcf {output_dir}/{sample}.ann.vcf.gz
 ```
 
-### 2. 提取受影响基因列表（供 pathway-enrichment 使用）
+### 2. Extract the affected gene list (for pathway-enrichment)
 
 ```bash
-# ANN 第 4 字段 = Gene_Name；过滤基因间区/内含子等中性变异，保留功能影响位点的基因
+# ANN 4th field = Gene_Name; filter out neutral variants (intergenic/intron/
+# upstream/downstream), keeping genes with functional impact
 bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%ANN\n' {output_dir}/{sample}.ann.vcf.gz \
   | awk -F'\t' '{split($5,a,"|");
                  if (a[2] != "intergenic_region" && a[2] != "intron_variant" \
@@ -137,37 +145,43 @@ bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%ANN\n' {output_dir}/{sample}.ann.v
 wc -l {output_dir}/affected_genes.tsv
 ```
 
-> 提取的基因列表在进入 `pathway-enrichment` 前需完成 ID 映射
-> （模式物种用标准 ID；非模式物种参考 pathway-enrichment 的 gene ID 映射章节）。
+> The extracted gene list needs ID mapping before entering `pathway-enrichment`
+> (standard IDs for model species; see the gene ID mapping section of
+> pathway-enrichment for non-model species).
 
-### 3. 效应统计摘要（可选）
+### 3. Effect statistics summary (optional)
 
 ```bash
-# SnpEff 已生成 snpEff_summary.html；如需文本统计：
+# SnpEff already generates snpEff_summary.html; for a text summary:
 bcftools query -f '%ANN\n' {output_dir}/{sample}.ann.vcf.gz \
   | awk -F'|' '{print $2}' | sort | uniq -c | sort -rn | head -20
 ```
 
 ## Common Pitfalls
 
-1. **数据库版本与参考基因组不匹配** → 变异坐标错位，注释全部无效。必须确认
-   SnpEff 数据库版本与比对/变异检测所用的 FASTA 版本一致（如 GRCh38.105 ↔ hg38）
-2. **Mode B 构建失败（序列名不一致）** → FASTA 头与 GFF 序列名必须完全一致；
-   构建前逐条核对，不一致用 `seqkit replace` 统一
-3. **ANN 字段解析错误** → ANN 为 `|` 分隔 16 字段；Gene_Name 是第 4 个、
-   Gene_ID 是第 5 个，用 `split($5,a,"|")` 时注意 awk 的转义
-4. **未过滤 VCF 直接注释** → 建议先使用 variant-calling 的 hard filtering 产出，
-   否则噪声位点淹没功能变异信号
-5. **内存不足** → SnpEff 为 Java 应用，大基因组加 JVM 堆：`java -Xmx8g -jar snpEff.jar`
-   或设置 `SNPEFF_JAVA_OPTS`
-6. **高杂合物种注释量大** → 数百万位点注释耗时较长，用 `-t {threads}` 并行；
-   非模式物种建议只注释过滤后的位点集
+1. **Database version mismatch with the reference genome** → variant coordinates
+   shift and all annotations become invalid. Confirm that the SnpEff database
+   version matches the FASTA used for alignment/variant calling (e.g.
+   GRCh38.105 ↔ hg38)
+2. **Mode B build failure (sequence name mismatch)** → FASTA headers and GFF
+   sequence names must match exactly; cross-check each entry before building and
+   unify with `seqkit replace` when inconsistent
+3. **ANN field parsing errors** → ANN is a `|`-separated 16-field string;
+   Gene_Name is the 4th and Gene_ID the 5th field; mind awk escaping when using
+   `split($5,a,"|")`
+4. **Annotating unfiltered VCF** → use the hard-filtered output of variant-calling
+   first, otherwise noisy sites drown out functional variants
+5. **Insufficient memory** → SnpEff is a Java application; for large genomes add
+   JVM heap: `java -Xmx8g -jar snpEff.jar` or set `SNPEFF_JAVA_OPTS`
+6. **Large annotation volume in high-heterozygosity species** → annotating
+   millions of sites is slow; use `-t {threads}` for parallelism. For non-model
+   species, annotate only the filtered variant set
 
 ## Verification Checklist
 
-- [ ] 注释 VCF 的 INFO/ANN 字段存在且可解析（`bcftools query -f '%ANN'` 非空）
-- [ ] `snpEff_summary.html` 已生成，变异类型分布合理（错义/同义比例符合预期）
-- [ ] 抽查已知位点（如已知致病/关键基因变异）注释正确
-- [ ] `affected_genes.tsv` 已提取且非空
-- [ ] 数据库名称与版本已记录（供结果可重复）
-- [ ] 注释 VCF 已 bgzip + tabix 索引
+- [ ] Annotated VCF has a parseable INFO/ANN field (`bcftools query -f '%ANN'` non-empty)
+- [ ] `snpEff_summary.html` generated, variant-type distribution reasonable (missense/synonymous ratio as expected)
+- [ ] Spot-check known sites (e.g. known pathogenic/key-gene variants) annotated correctly
+- [ ] `affected_genes.tsv` extracted and non-empty
+- [ ] Database name and version recorded (for reproducibility)
+- [ ] Annotated VCF bgzip-compressed and tabix-indexed

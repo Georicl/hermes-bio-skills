@@ -8,7 +8,7 @@ description: >
   and large-dataset handling (>10,000 sequences). Standalone skill that feeds
   into phylogenetics but also used for homology analysis and conserved motif detection.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -20,37 +20,43 @@ metadata:
 
 ## Overview
 
-多序列比对（Multiple Sequence Alignment, MSA）是系统发育、保守基序检测、蛋白结构域分析等几乎所有下游分析的基石。比对质量直接决定下游结果的可靠性——错误的比对产生错误的树、错误的正选择信号、错误的保守区域。
+Multiple sequence alignment (MSA) is the foundation of almost all downstream
+analyses: phylogenetics, conserved motif detection, and protein domain analysis.
+Alignment quality directly determines downstream reliability — a wrong alignment
+produces wrong trees, wrong positive-selection signals, and wrong conserved
+regions.
 
-本技能覆盖三个核心环节：
+This skill covers three core stages:
 
-| 环节 | 工具 | 作用 |
-|------|------|------|
-| 比对构建 | MAFFT / MUSCLE / Clustal Omega | 多序列比对 |
-| 比对修剪 | trimAl / Gblocks / BMGE | 去除不可靠区域 |
-| 质量评估 | BioPython AlignIO | 检查 gap 比例、列完整性 |
+| Stage | Tools | Purpose |
+|-------|-------|---------|
+| Alignment construction | MAFFT / MUSCLE / Clustal Omega | Multiple sequence alignment |
+| Alignment trimming | trimAl / Gblocks / BMGE | Remove unreliable regions |
+| Quality assessment | BioPython AlignIO | Check gap ratio and column completeness |
 
-**核心原则**：比对策略必须根据数据规模和序列特征选择，没有"万能参数"。
+**Core principle**: the alignment strategy must be selected by data scale and
+sequence characteristics — there is no "universal parameter set".
 
 ## When to Use
 
-- 需要对 DNA/RNA/蛋白质序列进行多序列比对
-- 比对结果将用于系统发育建树（喂给 `phylogenetics` 技能）
-- 需要去除比对中的高变区或 gap 密集区（trimAl / Gblocks）
-- 大规模数据集（>10,000 序列）需要高效比对策略
-- 需要评估比对质量（gap 比例、全 gap 列检测）
-- 蛋白质组学中的同源蛋白比对
-- 多基因串联比对前的单基因比对
+- Aligning DNA/RNA/protein sequences for phylogenetic tree building (feeds the
+  `phylogenetics` skill)
+- Removing hypervariable or gap-dense regions from alignments (trimAl / Gblocks)
+- Efficient strategies for very large datasets (>10,000 sequences)
+- Assessing alignment quality (gap ratio, all-gap column detection)
+- Homologous protein alignment in proteomics
+- Single-gene alignments before multi-gene concatenation
 
-**不适用于：**
-- 双序列比对（使用 BioPython `Align.PairwiseAligner` 或 `biopython` 技能）
-- 序列比对后直接建树（使用 `phylogenetics` 技能，它内含简要比对步骤）
-- 全基因组比对（使用 MUMmer / minimap2，超出本技能范围）
-- 读段比对到参考基因组（使用 STAR / HISAT2 / BWA，参见 `bulk-rnaseq` / `variant-calling`）
+**Not suitable for:**
+- Pairwise alignment (use BioPython `Align.PairwiseAligner` or the `biopython` skill)
+- Building trees right after alignment (use the `phylogenetics` skill, which
+  embeds a brief alignment step)
+- Whole-genome alignment (use MUMmer / minimap2, out of scope)
+- Read-to-reference alignment (use STAR / HISAT2 / BWA, see `bulk-rnaseq` / `variant-calling`)
 
 ## Installation
 
-### Conda 环境（推荐）
+### Conda environment (recommended)
 
 ```bash
 mamba create -n sequence-alignment -y \
@@ -61,31 +67,31 @@ mamba create -n sequence-alignment -y \
 mamba activate sequence-alignment
 ```
 
-### 备选：仅 pip 环境
+### Alternative: pip-only environment
 
 ```bash
 pip install biopython
-# MAFFT / MUSCLE / trimAl / Gblocks 需另行安装（apt/homebrew/brew）
+# MAFFT / MUSCLE / trimAl / Gblocks must be installed separately (apt/homebrew/brew)
 ```
 
 ## Workflow
 
-### 决策路由
+### Decision routing
 
-| 场景 | 推荐工具 + 模式 | 关键参数 |
-|------|----------------|---------|
-| <200 条序列，追求最高精度 | MAFFT `--localpair --maxiterate 1000` (L-INS-i) | 精度高但慢 |
-| <200 条序列，全局比对 | MAFFT `--globalpair --maxiterate 1000` (G-INS-i) | 序列长度相近时使用 |
-| 序列含多结构域/内含子 | MAFFT `--ep 0 --genafpair --maxiterate 1000` (E-INS-i) | 处理多保守区 |
-| 200-10,000 条序列 | MAFFT `--auto` (自动选择 FFT-NS-2) | 速度与精度平衡 |
-| >10,000 条序列 | MAFFT `--parttree` + `--retree 2` | 超大规模 |
-| 蛋白质序列，快速比对 | MUSCLE v5 `-super5` | 适合 <5,000 条 |
-| 去除高变区 + gap 密集区 | trimAl `-automated1` | 自动选择最佳阈值 |
-| 保守修剪（系统发育用） | trimAl `-gt 0.8 -cons 60` | 保留高置信区 |
-| 极保守修剪 | Gblocks (蛋白) / Gblocks (核酸) | 参数严格 |
-| 去除 gap 列 | trimAl `-nogaps` | 去除含 gap 的列 |
+| Scenario | Recommended tool + mode | Key parameter |
+|----------|------------------------|---------------|
+| <200 sequences, maximum accuracy | MAFFT `--localpair --maxiterate 1000` (L-INS-i) | High accuracy but slow |
+| <200 sequences, global alignment | MAFFT `--globalpair --maxiterate 1000` (G-INS-i) | For similar-length sequences |
+| Sequences with multiple domains/introns | MAFFT `--ep 0 --genafpair --maxiterate 1000` (E-INS-i) | Handles multiple conserved blocks |
+| 200-10,000 sequences | MAFFT `--auto` (auto-selects FFT-NS-2) | Speed/accuracy balance |
+| >10,000 sequences | MAFFT `--parttree` + `--retree 2` | Very large scale |
+| Protein sequences, fast alignment | MUSCLE v5 `-super5` | Best for <5,000 |
+| Remove hypervariable + gap-dense regions | trimAl `-automated1` | Auto-selects optimal threshold |
+| Conservative trimming (phylogenetics) | trimAl `-gt 0.8 -cons 60` | Keep high-confidence columns |
+| Very conservative trimming | Gblocks (protein) / Gblocks (DNA) | Strict parameters |
+| Remove gap columns | trimAl `-nogaps` | Remove columns containing gaps |
 
-### Step 1. MAFFT 多序列比对
+### Step 1. MAFFT multiple sequence alignment
 
 ```python
 from Bio.Align.Applications import MafftCommandline
@@ -127,7 +133,7 @@ with open("aligned_parttree.fasta", "w") as f:
     f.write(stdout)
 ```
 
-**命令行直接调用**（不需要 BioPython 封装时）：
+**Direct command-line invocation** (when the BioPython wrapper is not needed):
 
 ```bash
 # L-INS-i（<200 条）
@@ -146,7 +152,7 @@ mafft --ep 0 --genafpair --maxiterate 1000 --thread -1 input.fasta > aligned.fas
 mafft --add new_sequences.fasta --reorder existing_alignment.fasta > combined.fasta
 ```
 
-### Step 2. MUSCLE v5 比对
+### Step 2. MUSCLE v5 alignment
 
 ```bash
 # MUSCLE v5 super5 模式（适合 <5,000 条蛋白质序列）
@@ -159,7 +165,7 @@ muscle -align input.fasta -output aligned_muscle.fasta
 muscle -align input.fasta -output aligned_muscle.fasta -nt
 ```
 
-### Step 3. 比对修剪（trimAl）
+### Step 3. Alignment trimming (trimAl)
 
 ```bash
 # automated1：自动选择最佳修剪参数（推荐默认选项）
@@ -186,7 +192,7 @@ trimal -in aligned.fasta -out trimmed.fasta -automated1 -htmlout trim_report.htm
 trimal -in aligned.fasta -out trimmed.phy -automated1 -phylip
 ```
 
-### Step 4. Gblocks 修剪
+### Step 4. Gblocks trimming
 
 ```bash
 # 蛋白质比对修剪（参数相对宽松）
@@ -201,7 +207,7 @@ Gblocks aligned.fasta -t=d -b4=5 -b5=h
 # -b5=h/n   允许 gap 的位点比例：half/none
 ```
 
-### Step 5. 比对质量评估
+### Step 5. Alignment quality assessment
 
 ```python
 from Bio import AlignIO
@@ -252,7 +258,7 @@ print(f"高 gap 列数 (>50%): {stats['high_gap_columns_gt50pct']}")
 print(f"序列长度范围: {stats['min_seq_length']}-{stats['max_seq_length']}")
 ```
 
-### Step 6. 多基因串联比对
+### Step 6. Multi-gene concatenated alignment
 
 ```python
 from Bio import AlignIO
@@ -294,18 +300,18 @@ with open("partitions.nex", "w") as f:
         pos += length
 ```
 
-### 蛋白质 vs 核酸比对策略
+### Protein vs nucleotide alignment strategy
 
-| 维度 | 蛋白质比对 | 核酸比对 |
-|------|-----------|---------|
-| 适用场景 | 远缘物种、编码区 | 近缘物种、非编码区 |
-| 替换矩阵 | BLOSUM62 / PAM250 | 转换/颠换模型 |
-| 信息量 | 20 种氨基酸，信号强 | 4 种碱基，易饱和 |
-| 推荐工具 | MAFFT L-INS-i | MAFFT G-INS-i |
-| 修剪策略 | trimAl `-gt 0.8 -cons 60` | trimAl `-automated1` |
-| 下游用途 | 蛋白家族、正选择 | 条形码、种群分析 |
+| Dimension | Protein alignment | Nucleotide alignment |
+|-----------|-------------------|----------------------|
+| Applicable scenario | Distant species, coding regions | Close species, non-coding regions |
+| Substitution matrix | BLOSUM62 / PAM250 | Transition/transversion models |
+| Information content | 20 amino acids, strong signal | 4 bases, saturates easily |
+| Recommended tool | MAFFT L-INS-i | MAFFT G-INS-i |
+| Trimming strategy | trimAl `-gt 0.8 -cons 60` | trimAl `-automated1` |
+| Downstream use | Protein families, positive selection | Barcoding, population analysis |
 
-**反翻译比对**（核酸序列通过蛋白质引导比对）：
+**Back-translated alignment** (nucleotide sequences guided by protein alignment):
 
 ```bash
 # 方法：先翻译为蛋白 → 蛋白比对 → 用蛋白比对引导核酸比对
@@ -319,23 +325,37 @@ java -jar macse_v2.jar \
 
 ## Common Pitfalls
 
-1. **大数据集用 L-INS-i 导致超时** → L-INS-i 仅适合 <200 条序列。>200 条用 `--auto`，>10,000 条用 `--parttree`。
-2. **trimAl `-strict` 删除过多区域** → 系统发育分析推荐 `-gt 0.8 -cons 60` 而非 `-strict`，后者可能将比对缩减到几乎没有信息。
-3. **核酸 vs 蛋白质比对混用** → 编码区序列应优先用蛋白质比对（20 氨基酸 > 4 碱基，信号更强），核酸比对容易在密码子第三位产生虚假比对。
-4. **多基因串联时序列 ID 不一致** → 串联前必须确认所有单基因比对包含相同的序列 ID 集合，缺失序列会导致串联后出现全 gap 区域。
-5. **Gblocks 默认参数过于严格** → 默认 `-b5=n`（不允许 gap），会导致大量区域被删除。使用 `-b5=h`（允许一半位点为 gap）。
-6. **MAFFT `--add` 模式不改变原有排列** → `--add` 仅将新序列插入已有比对框架，不会重新排列原有序列。如果需要全局重新比对，不要用 `--add`。
-7. **未检查全 gap 列** → 全 gap 列不提供任何系统发育信息，还会增加模型参数。用 `trimAl -nogaps` 或质量评估脚本检测并删除。
-8. **比对后未修剪直接建树** → 高变区（gap >50% 的列）会产生虚假系统发育信号。始终在建树前进行比对修剪。
+1. **L-INS-i timeout on large datasets** → L-INS-i is only for <200 sequences.
+   Use `--auto` above 200 and `--parttree` above 10,000.
+2. **trimAl `-strict` removes too much** → for phylogenetics prefer
+   `-gt 0.8 -cons 60`; `-strict` can shrink the alignment to almost no
+   information.
+3. **Mixing nucleotide and protein alignment** → for coding regions prefer
+   protein alignment (20 amino acids > 4 bases, stronger signal); nucleotide
+   alignment easily produces spurious matches at third codon positions.
+4. **Inconsistent sequence IDs in multi-gene concatenation** → confirm all
+   single-gene alignments contain the same ID set before concatenation; missing
+   sequences produce all-gap regions.
+5. **Gblocks defaults too strict** → the default `-b5=n` (no gaps allowed)
+   removes large regions. Use `-b5=h` (allow half the positions to be gaps).
+6. **MAFFT `--add` preserves the existing arrangement** → `--add` only inserts
+   new sequences into the existing alignment framework without re-aligning the
+   original sequences. Do not use `--add` when a global re-alignment is needed.
+7. **All-gap columns not checked** → all-gap columns carry no phylogenetic
+   information and inflate model parameters. Detect and remove them with
+   `trimAl -nogaps` or the quality assessment script.
+8. **Building trees without trimming** → hypervariable regions (columns with
+   >50% gaps) produce spurious phylogenetic signals. Always trim before tree
+   building.
 
 ## Verification Checklist
 
-- [ ] MAFFT 策略与数据规模匹配（<200: L-INS-i, 200-10K: auto, >10K: parttree）
-- [ ] 比对文件可被 `AlignIO.read()` 正常加载
-- [ ] 无比对长度异常（如比对长度远大于输入序列长度，提示过度引入 gap）
-- [ ] 全 gap 列数为 0（或已用 trimAl 去除）
-- [ ] 平均 gap 比例 < 30%（过高提示序列差异太大，不适合比对）
-- [ ] trimAl / Gblocks 修剪后序列长度合理（未被过度删除）
-- [ ] 多基因串联的 partition 文件列范围无重叠、无间隙
-- [ ] 蛋白质比对使用了正确的替换矩阵（BLOSUM62 为默认）
-- [ ] 修剪后的比对可直接输入 IQ-TREE / RAxML（Phylip 格式或 FASTA 格式）
+- [ ] MAFFT strategy matches data scale (<200: L-INS-i, 200-10K: auto, >10K: parttree)
+- [ ] Alignment loads correctly with `AlignIO.read()`
+- [ ] No abnormal alignment length (much longer than input sequences suggests excessive gaps)
+- [ ] All-gap column count is 0 (or removed with trimAl)
+- [ ] Mean gap ratio < 30% (higher suggests sequences too divergent to align)
+- [ ] Sequence lengths reasonable after trimAl / Gblocks trimming (not over-deleted)
+- [ ] Partition file column ranges have no overlaps or gaps after concatenation
+- [ ] Protein alignment uses the correct substitution matrix (BLOSUM62 default)
+- [ ] Trimmed alignment can feed IQ-TREE / RAxML directly (Phylip or FASTA format)

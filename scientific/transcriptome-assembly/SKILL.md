@@ -8,7 +8,7 @@ description: >
   the assembly for downstream quantification with Salmon. Essential first step
   for non-model organism transcriptomics.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -20,13 +20,16 @@ metadata:
 
 ## Overview
 
-本技能覆盖无参考基因组条件下的 **de novo 转录组组装**全流程：从质控后的 clean reads
-出发，经组装（Trinity / rnaSPAdes）、去冗余（CD-HIT-EST）、编码区预测（TransDecoder）、
-质量评估（BUSCO transcriptome mode + N50/Ex90N50），最终产出可供 Salmon 定量的转录组
-参考序列。这是非模式生物 RNA-seq 分析的关键第一步——组装质量直接决定下游定量与差异
-表达的可靠性。
+This skill covers the complete **de novo transcriptome assembly** workflow in the
+absence of a reference genome: starting from QC-cleaned reads, through assembly
+(Trinity / rnaSPAdes), redundancy removal (CD-HIT-EST), coding-region prediction
+(TransDecoder), and quality assessment (BUSCO transcriptome mode + N50/Ex90N50),
+to a final transcriptome reference ready for Salmon quantification. This is the
+critical first step for non-model organism RNA-seq analysis — assembly quality
+directly determines the reliability of downstream quantification and differential
+expression.
 
-核心工具链：
+Core toolchain:
 
 ```
 Clean FASTQ → Trinity / rnaSPAdes → CD-HIT-EST → TransDecoder → BUSCO → Salmon index
@@ -34,33 +37,39 @@ Clean FASTQ → Trinity / rnaSPAdes → CD-HIT-EST → TransDecoder → BUSCO �
 
 ## When to Use
 
-- 目标物种无参考基因组，需要从 RNA-seq reads 进行 de novo 转录组组装
-- 非模式生物（鱼类、甲壳类、软体动物、植物、真菌等）转录组研究
-- 需要比较不同组装软件（Trinity vs rnaSPAdes）的组装质量
-- 组装后需去冗余、预测编码区、评估完整性
-- 为下游 Salmon 定量和 pydeseq2 差异表达准备参考转录组
+- The target species has no reference genome and needs de novo transcriptome
+  assembly from RNA-seq reads
+- Non-model organism (fish, crustaceans, mollusks, plants, fungi, etc.)
+  transcriptomics
+- Comparing assembly quality across assemblers (Trinity vs rnaSPAdes)
+- Post-assembly redundancy removal, coding-region prediction, and completeness
+  assessment
+- Preparing the reference transcriptome for downstream Salmon quantification and
+  pydeseq2 differential expression
 
-**不适用于：**
-- 有参考基因组的模式生物（直接使用 STAR/HISAT2 比对，参见 `bulk-rnaseq` 技能）
-- 基因组组装（使用 SPAdes/Flye/hifiasm 等基因组组装工具）
-- 仅做转录组定量而非组装（直接使用 Salmon + 已有参考转录组）
-- 小 RNA / miRNA 分析（需要专门的小 RNA 流程）
-- 宏转录组（metatranscriptomics）分析
+**Not suitable for:**
+- Model organisms with reference genomes (use STAR/HISAT2 alignment, see the
+  `bulk-rnaseq` skill)
+- Genome assembly (use SPAdes/Flye/hifiasm genome assemblers)
+- Quantification only without assembly (use Salmon directly with an existing
+  reference transcriptome)
+- Small RNA / miRNA analysis (requires dedicated small-RNA pipelines)
+- Metatranscriptomics analysis
 
-### 决策路由
+### Decision routing
 
-| 场景 | 推荐工具 | 理由 |
-|------|---------|------|
-| 标准 de novo 转录组组装 | Trinity | 社区标准，引用最多，生态最完善 |
-| 快速组装、内存受限 | rnaSPAdes | 更快、内存更少，有时连续性更好 |
-| 冗余序列去除 | CD-HIT-EST | 按序列相似度聚类，减少冗余转录本 |
-| 编码区（ORF）预测 | TransDecoder | 从组装转录本中识别编码蛋白区域 |
-| 基于组装的定量 | Salmon | 无比对定量，速度快，直接对接组装结果 |
-| 组装质量评估 | BUSCO transcriptome mode | 保守基因完整性评估标准方法 |
+| Scenario | Recommended tool | Rationale |
+|----------|------------------|-----------|
+| Standard de novo transcriptome assembly | Trinity | Community standard, most cited, most complete ecosystem |
+| Fast assembly, memory-constrained | rnaSPAdes | Faster, lower memory, sometimes better contiguity |
+| Redundant sequence removal | CD-HIT-EST | Clustering by sequence similarity to reduce redundant transcripts |
+| Coding region (ORF) prediction | TransDecoder | Identifies protein-coding regions in assembled transcripts |
+| Assembly-based quantification | Salmon | Alignment-free quantification, fast, direct input from assembly |
+| Assembly quality assessment | BUSCO transcriptome mode | Standard method for conserved-gene completeness |
 
 ## Installation
 
-### Conda 环境（统一安装全部工具链）
+### Conda environment (unified toolchain)
 
 ```bash
 # 统一使用 bioconda + conda-forge，避免依赖冲突
@@ -87,19 +96,21 @@ salmon --version
 busco --version
 ```
 
-> **为什么统一 mamba？** Trinity 依赖 Jellyfish、Salmon 等 C++ 库，与 conda-forge
-> 的 zlib/bzip2 存在版本耦合。统一频道安装可避免运行时的动态链接错误。
+> **Why unified mamba?** Trinity depends on C++ libraries such as Jellyfish and
+> Salmon, which are version-coupled with conda-forge zlib/bzip2. Installing from
+> unified channels avoids runtime dynamic-linking errors.
 
 ## Workflow
 
-### Step 1: Read Preparation（输入准备）
+### Step 1: Read Preparation
 
-组装输入为质控后的 clean FASTQ（来自 `bulk-rnaseq` 技能的 QC + trim 步骤）。
-要求：
+The assembly input is QC-cleaned FASTQ (from the QC + trim steps of the
+`bulk-rnaseq` skill). Requirements:
 
-- 双端 reads（paired-end），已去除 adapter 和低质量序列
-- 建议使用全部样本的 reads 合并组装（最大化转录本覆盖度）
-- 如果总 reads 量 > 50M pairs，启用 `--normalize_reads`
+- Paired-end reads with adapters and low-quality sequences removed
+- Recommended to merge reads from all samples for assembly (maximizes
+  transcript coverage)
+- Enable `--normalize_reads` when total reads exceed 50M pairs
 
 ```bash
 # 合并多样本 reads 用于组装（提升覆盖度和组装质量）
@@ -108,11 +119,12 @@ cat sample1_R1.clean.fastq.gz sample2_R1.clean.fastq.gz > all_R1.fastq.gz
 cat sample1_R2.clean.fastq.gz sample2_R2.clean.fastq.gz > all_R2.fastq.gz
 ```
 
-### Step 2: Trinity Assembly（参考方法）
+### Step 2: Trinity Assembly (reference method)
 
-Trinity 是 de novo 转录组组装的事实标准，包含三个模块：
-Inchworm（k-mer contig 构建）、Chrysalis（de Bruijn graph 构建与分割）、
-Butterfly（路径解析与转录本输出）。
+Trinity is the de facto standard for de novo transcriptome assembly, with three
+modules: Inchworm (k-mer contig construction), Chrysalis (de Bruijn graph
+construction and partitioning), and Butterfly (path resolution and transcript
+output).
 
 ```bash
 # Trinity 组装（耗时较长，建议后台运行）
@@ -130,24 +142,26 @@ nohup Trinity \
 echo $! > trinity.pid
 ```
 
-**关键参数说明：**
+**Key parameters:**
 
-| 参数 | 说明 | 建议值 |
-|------|------|--------|
-| `--max_memory` | 最大内存限制 | 总 reads 量 (Gbp) x 1-2 GB，常用 64G-128G |
-| `--CPU` | 线程数 | 16-32 |
-| `--normalize_reads` | 读取标准化 | 大数据集（>50M pairs）强烈推荐 |
-| `--min_contig_length` | 最短转录本长度 | 200（默认），可提高到 300 减少碎片 |
-| `--jaccard_clip` | 高杂合度物种修剪 | 高杂合物种（如部分鱼类）建议添加 |
-| `--SS_lib_type` | 链特异性类型 | 如建库为链特异性，需指定（RF/FR/F/R） |
+| Parameter | Description | Recommended value |
+|-----------|-------------|--------------------|
+| `--max_memory` | Memory limit | total reads (Gbp) × 1-2 GB, commonly 64G-128G |
+| `--CPU` | Threads | 16-32 |
+| `--normalize_reads` | Read normalization | strongly recommended for large datasets (>50M pairs) |
+| `--min_contig_length` | Minimum transcript length | 200 (default); raise to 300 to reduce fragmentation |
+| `--jaccard_clip` | High-heterozygosity clipping | recommended for high-heterozygosity species (e.g. some fish) |
+| `--SS_lib_type` | Strand specificity | specify (RF/FR/F/R) for strand-specific libraries |
 
-**内存估算经验公式：** `所需内存 (GB) ≈ reads 数量 (百万) × 1`。
-例如 100M pairs 约需 100GB 内存。启用 `--normalize_reads` 可显著降低内存需求。
+**Memory estimation rule of thumb:** `required memory (GB) ≈ reads (millions) × 1`.
+For example, 100M pairs need roughly 100 GB. `--normalize_reads` significantly
+reduces the memory requirement.
 
-### Step 2-alt: rnaSPAdes Assembly（备选方法）
+### Step 2-alt: rnaSPAdes Assembly (alternative)
 
-rnaSPAdes 基于 SPAdes 框架，使用多 k-mer 策略组装。速度更快、内存需求更低，
-在某些数据集中连续性（N50）优于 Trinity。
+rnaSPAdes builds on the SPAdes framework with a multi-k-mer strategy. It is
+faster with lower memory requirements and sometimes achieves better contiguity
+(N50) on certain datasets.
 
 ```bash
 # rnaSPAdes 组装（比 Trinity 更快，内存需求更低）
@@ -165,15 +179,16 @@ echo $! > rnaspades.pid
 # rnaspades_out/transcripts.fasta  → 组装的转录本
 ```
 
-**Trinity vs rnaSPAdes 选择建议：**
-- 追求最大 BUSCO 完整性和最完善的下游生态 → Trinity
-- 内存受限（<64GB）或需要快速迭代 → rnaSPAdes
-- 最佳实践：两者都跑，BUSCO 比较后选更优者
+**Trinity vs rnaSPAdes selection:**
+- Maximum BUSCO completeness and the richest downstream ecosystem → Trinity
+- Memory-constrained (<64GB) or fast iteration → rnaSPAdes
+- Best practice: run both and pick the better one after BUSCO comparison
 
-### Step 3: CD-HIT-EST Redundancy Removal（去冗余）
+### Step 3: CD-HIT-EST Redundancy Removal
 
-de novo 组装通常产出大量冗余转录本（同一基因的不同片段、等位基因变体、
-剪接异构体碎片）。CD-HIT-EST 按序列相似度聚类，取每个 cluster 的代表序列。
+De novo assembly usually produces many redundant transcripts (fragments of the
+same gene, allelic variants, splice isoform fragments). CD-HIT-EST clusters by
+sequence similarity and keeps one representative per cluster.
 
 ```bash
 # CD-HIT-EST 聚类去冗余（95% 序列相似度）
@@ -193,23 +208,25 @@ echo "Before: $(grep -c '>' trinity_out/Trinity.fasta)"
 echo "After:  $(grep -c '>' trinity_out/Trinity.cd95.fasta)"
 ```
 
-**CD-HIT-EST 参数说明：**
+**CD-HIT-EST parameters:**
 
-| 参数 | 说明 | 常用值 |
-|------|------|--------|
-| `-c` | 序列相似度阈值 | 0.95（推荐）或 0.98（更严格） |
-| `-n` | k-mer 长度（与 -c 联动） | -c 0.95 时 -n 10 |
-| `-T` | 线程数 | 16 |
-| `-M` | 内存限制 (MB) | 32000（32GB） |
-| `-G` | 全局比对模式 | 1（全局），0（局部） |
+| Parameter | Description | Common value |
+|-----------|-------------|--------------|
+| `-c` | Sequence similarity threshold | 0.95 (recommended) or 0.98 (stricter) |
+| `-n` | k-mer length (coupled with -c) | -n 10 when -c 0.95 |
+| `-T` | Threads | 16 |
+| `-M` | Memory limit (MB) | 32000 (32 GB) |
+| `-G` | Global alignment mode | 1 (global), 0 (local) |
 
-> **阈值选择：** 95% 适合大多数场景，可保留不同异构体同时去除近乎重复的序列。
-> 98% 更严格，去除更多序列但也可能丢失真正的近缘异构体。
+> **Threshold choice:** 95% suits most scenarios, keeping distinct isoforms while
+> removing near-duplicates. 98% is stricter, removing more sequences but
+> potentially losing genuine close isoforms.
 
-### Step 4: TransDecoder ORF Prediction（编码区预测）
+### Step 4: TransDecoder ORF Prediction
 
-TransDecoder 从组装转录本中识别可能的编码区域（Open Reading Frame），
-产出蛋白质序列和 CDS 核酸序列，供后续功能注释（eggNOG、InterProScan）使用。
+TransDecoder identifies likely coding regions (Open Reading Frames) in assembled
+transcripts, producing protein sequences and CDS nucleotide sequences for
+downstream functional annotation (eggNOG, InterProScan).
 
 ```bash
 # Step 4a: 识别长 ORF
@@ -237,10 +254,10 @@ TransDecoder.Predict \
 # *.bed            → BED 格式注释
 ```
 
-### Step 5: BUSCO Transcriptome Quality Assessment（质量评估）
+### Step 5: BUSCO Transcriptome Quality Assessment
 
-使用 BUSCO transcriptome 模式评估组装完整性。详细的 lineage 选择和指标解读
-参见 `busco-assessment` 技能。
+Assess assembly completeness with BUSCO transcriptome mode. See the
+`busco-assessment` skill for detailed lineage selection and metric interpretation.
 
 ```bash
 # BUSCO transcriptome 模式评估
@@ -254,17 +271,17 @@ busco \
   --download_path ./busco_downloads/
 ```
 
-常用 lineage 数据集（水生生物）：
+Common lineage datasets (aquatic organisms):
 
-| 物种类型 | BUSCO lineage |
-|---------|--------------|
-| 硬骨鱼类 | `actinopterygii_odb10` |
-| 甲壳类 | `arthropoda_odb10` |
-| 软体动物 | `mollusca_odb10` |
-| 藻类 | `chlorophyta_odb10` / `eukaryota_odb10` |
-| 通用兜底 | `eukaryota_odb10` / `metazoa_odb10` |
+| Species type | BUSCO lineage |
+|--------------|---------------|
+| Teleost fish | `actinopterygii_odb10` |
+| Crustaceans | `arthropoda_odb10` |
+| Mollusks | `mollusca_odb10` |
+| Algae | `chlorophyta_odb10` / `eukaryota_odb10` |
+| Universal fallback | `eukaryota_odb10` / `metazoa_odb10` |
 
-### Step 6: Assembly Statistics（组装统计）
+### Step 6: Assembly Statistics
 
 ```python
 """assembly_stats.py - 转录组组装统计：N50, Ex90N50, 总长度, 平均长度等"""
@@ -347,10 +364,11 @@ if __name__ == "__main__":
 python assembly_stats.py trinity_out/Trinity.cd95.fasta
 ```
 
-### Step 7: Salmon Index + Quant Preparation（定量准备）
+### Step 7: Salmon Index + Quant Preparation
 
-组装完成并去冗余后，构建 Salmon 索引供下游定量。Salmon 索引构建和定量的
-详细参数参见 `bulk-rnaseq` 技能。
+After assembly and redundancy removal, build the Salmon index for downstream
+quantification. See the `bulk-rnaseq` skill for detailed Salmon index and
+quantification parameters.
 
 ```bash
 # 构建 Salmon 索引
@@ -374,93 +392,102 @@ salmon quant \
 # 直接对接 pydeseq2 差异表达分析（参见 bulk-rnaseq 技能）
 ```
 
-### 非模式生物特殊考虑
+### Non-model organism considerations
 
-非模式生物 de novo 转录组组装的特殊注意事项：
+Special notes for de novo transcriptome assembly of non-model organisms:
 
-| 场景 | 建议 |
-|------|------|
-| 无参考基因组 | de novo 是唯一选择，Trinity 优先 |
-| 高杂合度物种 | Trinity 加 `--jaccard_clip` 减少 bubble，降低碎片化 |
-| 大基因组物种 | 启用 `--normalize_reads` 降低内存需求 |
-| 组装转录本数 50K-200K | 正常范围，大量为异构体/片段 |
-| CD-HIT 聚类后 | 预期减少 30-60% 冗余转录本 |
-| 多倍体物种 | Duplicated BUSCO 比例天然偏高，需结合倍性解读 |
-| 混合组织取样 | 提升转录本覆盖度，但增加组装复杂度 |
+| Scenario | Recommendation |
+|----------|----------------|
+| No reference genome | de novo is the only option; Trinity first |
+| High-heterozygosity species | add `--jaccard_clip` to Trinity to reduce bubbles and fragmentation |
+| Large-genome species | enable `--normalize_reads` to lower memory |
+| 50K-200K assembled transcripts | normal range; most are isoforms/fragments |
+| After CD-HIT clustering | expect 30-60% redundant transcript reduction |
+| Polyploid species | Duplicated BUSCO proportion is naturally higher; interpret with ploidy |
+| Mixed-tissue sampling | raises transcript coverage but increases assembly complexity |
 
-### 组装质量指标
+### Assembly quality metrics
 
-| 指标 | 良好范围 | 解读 |
-|------|---------|------|
-| BUSCO Complete | >=80% | 保守基因完整恢复 |
-| N50 | >1000 bp | contig 连续性 |
-| Ex90N50 | >800 bp | 表达量加权连续性 |
-| Total transcripts | 50K-200K | 合理组装大小 |
-| CD-HIT clustered | 30-60% reduction | 预期冗余降低幅度 |
-| Mean length | >600 bp | 平均转录本长度 |
+| Metric | Good range | Interpretation |
+|--------|------------|----------------|
+| BUSCO Complete | >=80% | conserved-gene completeness |
+| N50 | >1000 bp | contig continuity |
+| Ex90N50 | >800 bp | expression-weighted continuity |
+| Total transcripts | 50K-200K | reasonable assembly size |
+| CD-HIT clustered | 30-60% reduction | expected redundancy reduction |
+| Mean length | >600 bp | average transcript length |
 
 ## Common Pitfalls
 
-1. **内存不足导致 Trinity 中断** → Trinity 对内存需求高，100M pairs 约需 100GB 内存。
-   务必先估算 reads 量并分配足够内存，或使用 `--normalize_reads` 降低需求。
+1. **Trinity interrupted by insufficient memory** → Trinity is memory-hungry:
+   100M pairs need roughly 100 GB. Estimate reads first and allocate enough
+   memory, or use `--normalize_reads` to reduce the requirement.
 
-2. **未合并多样本 reads** → 单样本 reads 覆盖度不足导致组装碎片化。应将所有样本的
-   clean reads 合并后再组装，最大化转录本覆盖度。
+2. **Multi-sample reads not merged** → single-sample reads give insufficient
+   coverage and fragment the assembly. Merge clean reads from all samples before
+   assembly to maximize transcript coverage.
 
-3. **高杂合度物种未加 --jaccard_clip** → 杂合位点产生大量 bubble，导致 de Bruijn graph
-   过于复杂、组装碎片化。鱼类、甲壳类等杂合度高的物种建议始终添加此参数。
+3. **High-heterozygosity species without --jaccard_clip** → heterozygous sites
+   produce many bubbles, over-complicating the de Bruijn graph and fragmenting
+   the assembly. Always add this parameter for high-heterozygosity species such
+   as fish and crustaceans.
 
-4. **CD-HIT 阈值过低导致过度聚类** → `-c 0.90` 可能将近缘基因的不同异构体合并。
-   推荐 `-c 0.95` 作为起点，如需保留更多异构体可用 `-c 0.98`。
+4. **CD-HIT threshold too low causes over-clustering** → `-c 0.90` may merge
+   distinct isoforms of closely related genes. Start with `-c 0.95`; use
+   `-c 0.98` to keep more isoforms.
 
-5. **TransDecoder 未使用 Pfam 辅助证据** → 仅依赖 ORF 长度预测可能漏掉短编码区。
-   结合 HMMER + Pfam 搜索可显著提高预测准确性，尤其是短 ORF。
+5. **TransDecoder without Pfam evidence** → relying on ORF length alone can miss
+   short coding regions. Combining HMMER + Pfam searches markedly improves
+   prediction accuracy, especially for short ORFs.
 
-6. **BUSCO lineage 选择不当** → 使用过远的 lineage（如用 `eukaryota` 评估鱼类转录组）
-   会高估完整性。应选择与目标物种最近的分类层级，`eukaryota` 仅作补充参照。
+6. **Inappropriate BUSCO lineage** → using a distant lineage (e.g. `eukaryota`
+   for a fish transcriptome) inflates completeness. Choose the taxonomic level
+   closest to the target species; use `eukaryota` only as a supplementary
+   reference.
 
-7. **Salmon 索引 k-mer 过大** → `-k 31` 适用于大多数转录组，但如果 reads 长度 <75bp，
-   需降低 k-mer（如 `-k 21`），否则映射率会下降。
+7. **Salmon index k-mer too large** → `-k 31` suits most transcriptomes, but for
+   reads <75 bp lower it (e.g. `-k 21`), otherwise the mapping rate drops.
 
-8. **组装后未去冗余直接定量** → 大量冗余转录本导致 Salmon 定量时 reads 多映射问题
-   严重，影响定量准确性。务必先 CD-HIT 去冗余再构建 Salmon 索引。
+8. **Quantifying without redundancy removal** → many redundant transcripts cause
+   severe multi-mapping in Salmon quantification and hurt accuracy. Always run
+   CD-HIT before building the Salmon index.
 
 ## Verification Checklist
 
-### 组装前
+### Before assembly
 
-- [ ] Clean FASTQ 已通过质控（FastQC 无 adapter contamination）
-- [ ] 多样本 reads 已合并以提升覆盖度
-- [ ] 内存和磁盘空间充足（Trinity 中间文件可达 reads 量 2-3 倍）
-- [ ] 已根据数据量决定是否启用 `--normalize_reads`
+- [ ] Clean FASTQ passed QC (no adapter contamination in FastQC)
+- [ ] Multi-sample reads merged to improve coverage
+- [ ] Sufficient memory and disk (Trinity intermediates can reach 2-3x read volume)
+- [ ] `--normalize_reads` decision made by data volume
 
-### Trinity / rnaSPAdes 组装后
+### After Trinity / rnaSPAdes assembly
 
-- [ ] 组装输出文件存在且大小 > 0（`Trinity.fasta` 或 `transcripts.fasta`）
-- [ ] 转录本数量在合理范围（50K-200K）
+- [ ] Assembly output exists and is non-empty (`Trinity.fasta` or `transcripts.fasta`)
+- [ ] Transcript count in a reasonable range (50K-200K)
 - [ ] N50 > 1000 bp
-- [ ] 平均长度 > 600 bp
+- [ ] Mean length > 600 bp
 
-### CD-HIT-EST 去冗余后
+### After CD-HIT-EST redundancy removal
 
-- [ ] 冗余降低幅度在 30-60% 范围
-- [ ] 代表性序列文件完整（`Trinity.cd95.fasta`）
-- [ ] 去冗余后转录本数量仍在合理范围
+- [ ] Redundancy reduction within 30-60%
+- [ ] Representative sequence file complete (`Trinity.cd95.fasta`)
+- [ ] Transcript count still reasonable after de-duplication
 
-### TransDecoder 预测后
+### After TransDecoder prediction
 
-- [ ] `.pep` 蛋白质序列文件存在且非空
-- [ ] `.cds` 编码区核酸序列文件存在
-- [ ] `.gff3` 注释文件可用于下游分析
+- [ ] `.pep` protein sequence file exists and is non-empty
+- [ ] `.cds` coding sequence file exists
+- [ ] `.gff3` annotation file usable for downstream analysis
 
-### BUSCO 评估后
+### After BUSCO assessment
 
-- [ ] BUSCO Complete 百分比 >= 80%
-- [ ] 使用了与目标物种匹配的 lineage 数据集
-- [ ] Duplicated 比例已结合物种倍性水平解读
+- [ ] BUSCO Complete percentage >= 80%
+- [ ] Lineage dataset matches the target species
+- [ ] Duplicated proportion interpreted with species ploidy
 
-### Salmon 索引构建后
+### After Salmon index building
 
-- [ ] Salmon 索引目录存在且包含完整文件
-- [ ] 单样本测试定量的映射率 >= 70%
-- [ ] 定量结果可直接导入 `build_counts_matrix.py`（对接 `bulk-rnaseq` 流程）
+- [ ] Salmon index directory exists with complete files
+- [ ] Single-sample test quantification mapping rate >= 70%
+- [ ] Quantification results can feed `build_counts_matrix.py` directly (connecting to the `bulk-rnaseq` workflow)

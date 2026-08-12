@@ -5,7 +5,7 @@ description: >
   Outputs coordinate-sorted BAM with index and alignment-rate QC. Covers index
   building, single-sample and batch modes, and long-running execution protocol.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -17,25 +17,28 @@ metadata:
 
 ## Overview
 
-对 DNA 测序的 FASTQ 数据进行 reads-to-reference 比对。核心工具 **BWA-MEM2**
-（BWA-MEM 的 SIMD 加速实现，速度与内存占用均优于原版）。
+Align DNA sequencing FASTQ data to a reference genome. Core tool: **BWA-MEM2**
+(the SIMD-accelerated implementation of BWA-MEM, faster and more memory-efficient
+than the original).
 
-- 输入：FASTQ（R1/R2 或 SE）
-- 输出：坐标排序 BAM + `.bai` 索引 + 比对率统计（flagstat）
-- 按需构建基因组索引，缓存于 `output_dir/index/`
+- Input: FASTQ (R1/R2 or SE)
+- Output: coordinate-sorted BAM + `.bai` index + alignment-rate statistics (flagstat)
+- Genome index built on demand and cached under `output_dir/index/`
 
-本技能产出的 BAM 直接作为 `variant-calling`（变异检测）与
-`population-genomics-pipeline`（群体基因组流程 Path A）的输入起点。
+The BAM produced by this skill feeds directly into `variant-calling` (variant
+detection) and `population-genomics-pipeline` (Path A of the population genomics
+workflow).
 
 ## When to Use
 
-- DNA 测序（WGS / WES / targeted）FASTQ 需要比对到参考基因组
-- 为下游变异检测 / 群体遗传分析准备坐标排序 BAM
+- DNA sequencing (WGS / WES / targeted) FASTQ needs alignment to a reference genome
+- Preparing coordinate-sorted BAM for downstream variant calling / population
+  genetics analysis
 
-**不适用于：**
-- RNA-seq 比对（使用 `bulk-rnaseq` 的 STAR/Salmon 路径）
-- 多序列比对 MSA（使用 `sequence-alignment`）
-- 已有排序 BAM，跳过比对（直接使用 `variant-calling`）
+**Not suitable for:**
+- RNA-seq alignment (use the STAR/Salmon path of `bulk-rnaseq`)
+- Multiple sequence alignment (MSA) (use `sequence-alignment`)
+- Already having sorted BAM — skip alignment and go directly to `variant-calling`
 
 ## Installation
 
@@ -52,49 +55,49 @@ samtools --version | head -1
 
 ## Input
 
-### 模式一：单样本模式
+### Mode 1: single sample
 
-| 参数 | 说明 |
-|------|------|
-| `input_r1` | R1 FASTQ.gz 路径 |
-| `input_r2` | R2 FASTQ.gz 路径（PE 需要，SE 省略） |
-| `sample_name` | 样本名称（仅字母/数字/下划线） |
-| `genome` | 参考基因组 FASTA 路径 |
-| `output_dir` | 输出根目录 |
-| `threads` | 最大线程数 |
+| Parameter | Description |
+|-----------|-------------|
+| `input_r1` | R1 FASTQ.gz path |
+| `input_r2` | R2 FASTQ.gz path (PE only; omit for SE) |
+| `sample_name` | Sample name (letters/digits/underscore only) |
+| `genome` | Reference genome FASTA path |
+| `output_dir` | Output root directory |
+| `threads` | Maximum thread count |
 
-### 模式二：批量模式
+### Mode 2: batch
 
-| 参数 | 说明 |
-|------|------|
-| `input_dir` | 含多个样本子目录的根目录 |
-| `output_dir` | 输出根目录 |
-| `genome` | 参考基因组 FASTA 路径 |
-| `threads` | 最大线程数 |
+| Parameter | Description |
+|-----------|-------------|
+| `input_dir` | Root directory containing per-sample subdirectories |
+| `output_dir` | Output root directory |
+| `genome` | Reference genome FASTA path |
+| `threads` | Maximum thread count |
 
-文件名配对规则：`_R1/_R2`、`_1/_2`、`.1/.2` 后缀自动配对。
+File pairing rules: `_R1/_R2`, `_1/_2`, `.1/.2` suffixes are paired automatically.
 
 ## Output
 
 ```
 output_dir/
-├── index/{genome_name}/           ← BWA-MEM2 索引（按需构建）
+├── index/{genome_name}/           ← BWA-MEM2 index (built on demand)
 └── align/
     ├── {sample}_sorted.bam
-    ├── {sample}_sorted.bam.bai    ← 索引
-    ├── {sample}_align.log         ← BWA-MEM2 输出日志
-    └── {sample}_flagstat.tsv      ← samtools flagstat 比对率
+    ├── {sample}_sorted.bam.bai    ← index
+    ├── {sample}_align.log         ← BWA-MEM2 output log
+    └── {sample}_flagstat.tsv      ← samtools flagstat alignment rate
 ```
 
 ## One-Shot Recipe
 
-### 索引构建（首次，按基因组缓存）
+### Index building (once per genome, cached)
 
 ```bash
 bwa-mem2 index {genome} -p {output_dir}/index/{genome_name}/genome
 ```
 
-### 单样本 PE 比对
+### Single-sample PE alignment
 
 ```bash
 bwa-mem2 mem -t {threads} \
@@ -108,7 +111,7 @@ samtools flagstat {output_dir}/align/{sample_name}_sorted.bam \
   > {output_dir}/align/{sample_name}_flagstat.tsv
 ```
 
-### 单样本 SE 比对
+### Single-sample SE alignment
 
 ```bash
 bwa-mem2 mem -t {threads} \
@@ -122,26 +125,27 @@ samtools flagstat {output_dir}/align/{sample_name}_sorted.bam \
   > {output_dir}/align/{sample_name}_flagstat.tsv
 ```
 
-### 比对率提取（flagstat: mapped / total）
+### Alignment rate extraction (flagstat: mapped / total)
 
 ```bash
 grep "mapped" {output_dir}/align/{sample_name}_flagstat.tsv
-# 例：99000 + 1000 mapped (99.0% : N/A) → 比对率 99.0%
+# e.g. 99000 + 1000 mapped (99.0% : N/A) → alignment rate 99.0%
 ```
 
-## Alignment Rate 判定规则
+## Alignment Rate Rules
 
-| 条件 | 状态 |
-|------|------|
-| 比对率 ≥ 90% | `PASS` |
-| 70% ≤ 比对率 < 90% | `WARN` |
-| 比对率 < 70% | `FAIL` |
+| Condition | Status |
+|-----------|--------|
+| alignment rate ≥ 90% | `PASS` |
+| 70% ≤ alignment rate < 90% | `WARN` |
+| alignment rate < 70% | `FAIL` |
 
 ## Execution Protocol
 
-比对预计运行时间 > 5 分钟（WGS 通常 > 30 分钟）时，使用以下四阶段流程。
+Use the four-phase workflow when the expected runtime exceeds 5 minutes
+(WGS typically > 30 minutes).
 
-### Phase 1: 后台启动
+### Phase 1: Background launch
 
 ```bash
 nohup bwa-mem2 mem -t {threads} \
@@ -154,11 +158,12 @@ samtools sort -@ {threads} -o {output_dir}/align/{sample_name}_sorted.bam \
 echo $! > {output_dir}/align/{sample_name}.pid
 ```
 
-批量模式下逐个样本启动后台进程（WGS 数据内存占用大，不建议并行多样本）。
+In batch mode, launch background processes one sample at a time (WGS is
+memory-hungry; parallel multi-sample runs are not recommended).
 
-### Phase 2: 轮询检测
+### Phase 2: Polling
 
-每隔 5 分钟检查进程状态：
+Check process status every 5 minutes:
 
 ```bash
 PID=$(cat {output_dir}/align/{sample_name}.pid)
@@ -170,63 +175,67 @@ else
 fi
 ```
 
-### Phase 3: 产物验证
+### Phase 3: Artifact verification
 
-进程结束后，**立即**执行（不可跳过）：
+Run **immediately** after the process finishes (cannot be skipped):
 
 ```bash
-# 1. BAM 文件存在且非空
+# 1. BAM exists and is non-empty
 ls -lh {output_dir}/align/{sample_name}_sorted.bam
 
-# 2. BAM 完整性
+# 2. BAM integrity
 samtools quickcheck {output_dir}/align/{sample_name}_sorted.bam
 
-# 3. 坐标排序 + RG 标签确认
+# 3. Coordinate-sorted + RG tag confirmation
 samtools view -H {output_dir}/align/{sample_name}_sorted.bam | grep -E "SO:coordinate|SM:{sample_name}"
 
-# 4. 统计比对率（flagstat）
+# 4. Alignment rate (flagstat)
 grep "mapped" {output_dir}/align/{sample_name}_flagstat.tsv
 ```
 
-验证通过后，进入 Phase 4 汇报。
+### Phase 4: Report to the user
 
-### Phase 4: 向用户汇报
-
-成功时：
+On success:
 
 ```
-✅ {sample_name} 比对完成
-- 工具: BWA-MEM2
-- 比对率: {rate}%
-- 状态: PASS / WARN / FAIL
-- BAM 文件: {path} ({size})
-下一步: 可以继续运行 variant-calling 进行变异检测。
+✅ {sample_name} alignment complete
+- Tool: BWA-MEM2
+- Alignment rate: {rate}%
+- Status: PASS / WARN / FAIL
+- BAM file: {path} ({size})
+Next: run variant-calling to detect variants.
 ```
 
-失败时：
+On failure:
 
 ```
-❌ {sample_name} 比对失败
-- 错误信息: [从 align.log 提取最后 5 行]
-- 建议: [根据 Common Pitfalls 给出修复建议]
+❌ {sample_name} alignment failed
+- Error: [last 5 lines from align.log]
+- Suggestion: [fix based on Common Pitfalls]
 ```
 
 ---
 
 ## Common Pitfalls
 
-1. **输入路径含空格或中文** → 使用 `realpath` 转绝对路径
-2. **索引路径错误** → `bwa-mem2 index` 用 `-p` 指定索引前缀，比对时使用同一前缀
-3. **样本名含特殊字符** → 只用字母、数字、下划线（影响 RG 标签与下游一致性）
-4. **PE 数据但只提供一个文件** → 检查 R1/R2 命名是否符合配对规则
-5. **参考基因组版本不一致** → BAM 与下游 VCF/注释必须使用同一版本参考基因组
-6. **内存不足** → bwa-mem2 峰值内存随 reads 复杂度波动（WGS 约 8-10 GB/线程组），
-   降低 `-t` 或分染色体索引运行
+1. **Input paths with spaces or non-ASCII characters** → convert to absolute paths
+   with `realpath`
+2. **Index path error** → `bwa-mem2 index` uses `-p` to set the index prefix; use
+   the same prefix for alignment
+3. **Sample name with special characters** → use letters, digits, and underscore
+   only (affects RG tags and downstream consistency)
+4. **PE data but only one file provided** → check whether R1/R2 names match the
+   pairing rules
+5. **Reference genome version mismatch** → BAM and downstream VCF/annotation must
+   use the same reference genome version
+6. **Insufficient memory** → bwa-mem2 peak memory varies with read complexity
+   (WGS roughly 8-10 GB per thread group); lower `-t` or build per-chromosome
+   indexes
 
 ## Verification Checklist
 
-- [ ] `{sample}_sorted.bam` 存在且非空，`samtools quickcheck` 无报错
-- [ ] BAM header 包含 `SO:coordinate` 和正确 RG 标签（`SM:{sample_name}`）
-- [ ] `.bai` 索引文件存在
-- [ ] flagstat 比对率已提取并按 PASS / WARN / FAIL 判定
-- [ ] 输出 BAM 可直接作为 `variant-calling` 的输入
+- [ ] `{sample}_sorted.bam` exists and is non-empty; `samtools quickcheck` passes
+- [ ] BAM header contains `SO:coordinate` and the correct RG tag (`SM:{sample_name}`)
+- [ ] `.bai` index file exists
+- [ ] flagstat alignment rate extracted and classified as PASS / WARN / FAIL
+- [ ] Output BAM can be used directly as `variant-calling` input

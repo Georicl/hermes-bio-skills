@@ -2,7 +2,7 @@
 name: dna-seq-cq
 description: Use when performing sex-specific region analysis using CQ (Chromosome Quotient) method as an independent orchestration module in DNA-seq workflows. Requires female and male sorted BAM files. Outputs filtered CQ results and interactive visualization reports.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -14,94 +14,99 @@ metadata:
 
 ## Overview
 
-DNA-seq 分析流程中的**独立编排模块**，使用 **CQ (Chromosome Quotient)** 方法计算性别特异区域。独立于群体基因组学流程运行，输入为雌雄配对的排序 BAM。
+An **independent orchestration module** in DNA-seq analysis workflows that
+computes sex-specific genomic regions with the **CQ (Chromosome Quotient)**
+method. It runs independently of the population genomics workflow; input is a
+female/male pair of coordinate-sorted BAM files.
 
-基于雌雄样本的比对数据，通过窗口化覆盖度分析和 CPM 标准化，识别性别特异性基因组区域（如 Y 染色体特异区、X 染色体失活区等）。
+Based on aligned data from female and male samples, windowed coverage analysis
+with CPM normalization identifies sex-specific genomic regions (e.g.
+Y-chromosome-specific regions, X-chromosome inactivation regions).
 
-**核心原理：**
-- 将基因组划分为滑动窗口
-- 计算每个窗口的 CPM (Counts Per Million) 标准化覆盖度
-- 计算 CQ 值 = Female_CPM / Male_CPM
-- 过滤低覆盖噪声，识别显著差异区域
+**Core principle:**
+- Divide the genome into sliding windows
+- Compute CPM (Counts Per Million) normalized coverage per window
+- Compute the CQ value = Female_CPM / Male_CPM
+- Filter low-coverage noise and identify significantly divergent regions
 
-**输出：**
-- 过滤后的 CQ 结果 TSV 文件
-- 染色体长度信息
-- 静态分布图 (PNG/PDF)
-- 交互式 HTML 报告（支持缩放和悬停详情）
+**Outputs:**
+- Filtered CQ result TSV file
+- Chromosome length information
+- Static distribution plot (PNG/PDF)
+- Interactive HTML report (zoom and hover details)
 
 ## When to Use
 
-- 需要鉴定物种的性别特异区域（如 Y/W 染色体区域）
-- 已有雌雄配对的 sorted BAM 文件
-- 研究性染色体进化或剂量补偿机制
-- 验证性别决定区域的完整性
+- Identifying sex-specific regions (e.g. Y/W chromosome regions) of a species
+- A female/male pair of sorted BAM files is available
+- Studying sex chromosome evolution or dosage compensation mechanisms
+- Validating completeness of sex determination regions
 
-**不适用于：**
-- 单一样本或缺少雌雄配对数据
-- RNA-seq 数据（应使用表达量分析方法）
-- 已有明确的性别特异区域注释，只需验证
+**Not suitable for:**
+- Single samples or missing female/male paired data
+- RNA-seq data (use expression-level analysis methods)
+- Already having clear sex-specific region annotations, only verification needed
 
 ## Installation
 
-cq-tools 非 conda 发行，需从 GitHub 源码安装：
+cq-tools is not distributed via conda; install from GitHub source:
 
 ```bash
-# 源码安装（构建方式以仓库 README 为准）
+# source installation (build steps per the repository README)
 git clone https://github.com/Georicl/CQ_tools.git
 cd CQ_tools
-# 按仓库 README 完成构建（make / pip install 等）并加入 PATH
+# build per the repository README (make / pip install etc.) and add to PATH
 
-# 验证安装
+# verify installation
 cq-tools --help
 ```
 
-> 依赖：需预先安装 samtools（BAM 读取与覆盖度统计）；绘图功能依赖 matplotlib。
+> Dependencies: samtools is required (BAM reading and coverage statistics);
+> plotting requires matplotlib.
 
 ## Input
 
-> 本模块不依赖数据总线：所有输入通过显式参数提供。上游 BAM 由比对/预处理步骤产出
-> （参见 `scientific/variant-calling` 的输入约定）。
+> This module does not depend on a data bus: all inputs are provided as explicit
+> parameters. Upstream BAM files are produced by the alignment/preprocessing
+> step (see the input conventions of `scientific/variant-calling`).
 
-### 必需输入
+### Required inputs
 
-| 参数 | 说明 |
-|------|------|
-| `female_bam` | 雌性样本排序后 BAM 文件路径 |
-| `male_bam` | 雄性样本排序后 BAM 文件路径 |
-| `genome` | 参考基因组 FASTA 文件路径 |
-| `output_dir` | 输出根目录 |
+| Parameter | Description |
+|-----------|-------------|
+| `female_bam` | Female sample sorted BAM file path |
+| `male_bam` | Male sample sorted BAM file path |
+| `genome` | Reference genome FASTA file path |
+| `output_dir` | Output root directory |
 
-### 可选参数
+### Optional parameters
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `cq_value` | CQ 过滤阈值 (Female_CPM / Male_CPM)，低于此值的窗口被保留 | 0.2 |
-| `threshold` | 雄性 CPM 过滤阈值，M_CPM ≤ 此值的窗口被过滤以排除低覆盖噪声 | 0 |
-| `parallel` | 并行处理设置：1=串行，2=并行（多进程计算覆盖度） | 2 |
-| `windows_size` | 窗口大小 (bp) | 1000 |
-| `step_size` | 滑动步长 (bp) | 500 |
-| `threads` | CPU 线程数(最大为2) | 2 |
-| `gff3` | GFF3 基因注释文件路径（可选，用于提取 CQ 特异区域内的基因） | 无 |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `cq_value` | CQ filtering threshold (Female_CPM / Male_CPM); windows below this value are kept | 0.2 |
+| `threshold` | Male CPM filtering threshold; windows with M_CPM ≤ this value are filtered to exclude low-coverage noise | 0 |
+| `parallel` | Parallel mode: 1=serial, 2=parallel (multi-process coverage computation) | 2 |
+| `windows_size` | Window size (bp) | 1000 |
+| `step_size` | Sliding step (bp) | 500 |
+| `threads` | CPU threads (max 2) | 2 |
+| `gff3` | GFF3 gene annotation file path (optional, for extracting genes within CQ-specific regions) | none |
 
 ## Output
-
-### 目录结构
 
 ```
 output_dir/
 ├── cq/
-│   ├── CQ.log                         ← 执行日志
-│   ├── chromosome_windows.tsv         ← 生成的基因组窗口 (BED 格式)
-│   ├── chromosome_length.tsv          ← 染色体长度信息
-│   ├── F_M_CQ.filter.tsv              ← 过滤后的 CQ 结果
-│   ├── CQ_distribution.png            ← 静态分布图
-│   ├── CQ_distribution.html           ← 交互式 HTML 报告
-│   └── CQ_specific_genes.tsv          ← CQ 特异区域内的基因列表（提供 GFF3 时生成）
+│   ├── CQ.log                         ← execution log
+│   ├── chromosome_windows.tsv         ← generated genomic windows (BED format)
+│   ├── chromosome_length.tsv          ← chromosome length information
+│   ├── F_M_CQ.filter.tsv              ← filtered CQ results
+│   ├── CQ_distribution.png            ← static distribution plot
+│   ├── CQ_distribution.html           ← interactive HTML report
+│   └── CQ_specific_genes.tsv          ← genes within CQ-specific regions (generated when GFF3 provided)
 └── ...
 ```
 
-### F_M_CQ.filter.tsv 文件格式
+### F_M_CQ.filter.tsv file format
 
 ```tsv
 chrom	start	end	F_CPM	M_CPM	CQ
@@ -111,18 +116,18 @@ chrY	0	1000	0.5	85.3	0.006
 ...
 ```
 
-**字段说明：**
-- `chrom`: 染色体名称
-- `start`, `end`: 窗口起止位置
-- `F_CPM`: 雌性样本 CPM 值
-- `M_CPM`: 雄性样本 CPM 值
-- `CQ`: CQ 比值 (F_CPM / M_CPM)
+**Field descriptions:**
+- `chrom`: chromosome name
+- `start`, `end`: window start/end positions
+- `F_CPM`: female sample CPM value
+- `M_CPM`: male sample CPM value
+- `CQ`: CQ ratio (F_CPM / M_CPM)
 
 ## One-Shot Recipe
 
-### 完整 CQ 分析流程
+### Complete CQ analysis workflow
 
-#### 步骤 1: CQ 分析（计算 + 过滤）
+#### Step 1: CQ analysis (compute + filter)
 
 ```bash
 cq-tools cq \
@@ -137,7 +142,7 @@ cq-tools cq \
   --step-size {step_size}
 ```
 
-**示例命令：**
+**Example command:**
 
 ```bash
 cq-tools cq \
@@ -152,7 +157,7 @@ cq-tools cq \
   --step-size 500
 ```
 
-#### 步骤 2: 可视化（生成图表）
+#### Step 2: Visualization (generate figures)
 
 ```bash
 cq-tools plot \
@@ -162,7 +167,7 @@ cq-tools plot \
   --html
 ```
 
-**生成 PDF 高分辨率版本：**
+**Generate a high-resolution PDF version:**
 
 ```bash
 cq-tools plot \
@@ -172,9 +177,10 @@ cq-tools plot \
   --pdf
 ```
 
-#### 步骤 3: GFF3 基因注释解读（可选）
+#### Step 3: GFF3 gene annotation interpretation (optional)
 
-如果提供了 GFF3 注释文件，可以提取位于 CQ 特异区域内的基因：
+If a GFF3 annotation file is provided, extract genes located within CQ-specific
+regions:
 
 ```bash
 python extract_cq_genes.py \
@@ -183,7 +189,7 @@ python extract_cq_genes.py \
     --output {output_dir}/cq/CQ_specific_genes.tsv
 ```
 
-**示例命令：**
+**Example command:**
 
 ```bash
 python extract_cq_genes.py \
@@ -194,9 +200,10 @@ python extract_cq_genes.py \
 
 ## Execution Protocol
 
-当基因组较大（如哺乳动物）或使用 `--parallel 2` 时，cq-tools 运行时间可能超过 5 分钟，使用以下流程：
+When the genome is large (e.g. mammals) or `--parallel 2` is used, cq-tools may
+run longer than 5 minutes; use the following workflow:
 
-### Phase 1: 后台启动
+### Phase 1: Background launch
 
 ```bash
 nohup cq-tools cq \
@@ -214,9 +221,9 @@ nohup cq-tools cq \
 echo $! > {output_dir}/cq/cq.pid
 ```
 
-### Phase 2: 轮询检测
+### Phase 2: Polling
 
-每隔 3-5 分钟检查进程状态：
+Check process status every 3-5 minutes:
 
 ```bash
 PID=$(cat {output_dir}/cq/cq.pid)
@@ -228,105 +235,110 @@ else
 fi
 ```
 
-### Phase 3: 产物验证
+### Phase 3: Artifact verification
 
-进程结束后，**立即**执行（不可跳过）：
+Run **immediately** after the process finishes (cannot be skipped):
 
 ```bash
-# 1. CQ 结果文件存在且非空
+# 1. CQ result file exists and is non-empty
 ls -lh {output_dir}/cq/F_M_CQ.filter.tsv
 
-# 2. 结果行数检查（> 100 行为佳）
+# 2. Row count check (> 100 rows preferred)
 wc -l {output_dir}/cq/F_M_CQ.filter.tsv
 
-# 3. 染色体长度文件存在
+# 3. Chromosome length file exists
 ls -lh {output_dir}/cq/chromosome_length.tsv
 
-# 4. 继续执行可视化（cq-tools plot）
+# 4. Continue with visualization (cq-tools plot)
 cq-tools plot \
   --cq-result {output_dir}/cq/F_M_CQ.filter.tsv \
   --chrom-length {output_dir}/cq/chromosome_length.tsv \
   --output {output_dir}/cq/CQ_distribution.png \
   --html
-
-# 5. 验证图表生成
-ls -lh {output_dir}/cq/CQ_distribution.png
-ls -lh {output_dir}/cq/CQ_distribution.html
 ```
 
-验证通过后，向用户输出结构化汇报（见 Phase 4）。
+After verification passes, report to the user with the structured output (see
+Phase 4).
 
-### Phase 4: 向用户汇报
+### Phase 4: Report to the user
 
-**必须**主动向用户输出结构化汇报：
+On success:
 
-成功时：
 ```
-✅ CQ 分析完成
-- 工具: cq-tools
-- 窗口参数: size={windows_size}, step={step_size}
-- CQ 结果: F_M_CQ.filter.tsv ({n_rows} 行)
-- 图表: CQ_distribution.png, CQ_distribution.html
-- 基因注释: {CQ_specific_genes.tsv 或 "未提供 GFF3"}
+✅ CQ analysis complete
+- Tool: cq-tools
+- Window parameters: size={windows_size}, step={step_size}
+- CQ result: F_M_CQ.filter.tsv ({n_rows} rows)
+- Figures: CQ_distribution.png, CQ_distribution.html
+- Gene annotation: {CQ_specific_genes.tsv or "no GFF3 provided"}
 ```
 
-失败时：
+On failure:
+
 ```
-❌ CQ 分析失败
-- 错误信息: [从 CQ_run.log 提取最后 5 行]
-- 建议: [根据 Common Pitfalls 给出修复建议，如检查 BAM 索引、内存等]
+❌ CQ analysis failed
+- Error: [last 5 lines from CQ_run.log]
+- Suggestion: [fix based on Common Pitfalls, e.g. check BAM index, memory]
 ```
 
 ---
 
-## CPM 计算原理
+## CPM Computation Principle
 
-为确保不同测序深度的样本间覆盖度可比，脚本对每个窗口的 reads 数进行 **CPM (Counts Per Million)** 标准化。
+To make coverage comparable between samples with different sequencing depths,
+the script normalizes each window's read count by **CPM (Counts Per Million)**.
 
-**公式：**
+**Formula:**
 
 $$CPM = \frac{\text{Reads in Window}}{\text{Total Mapped Reads in Sample}} \times 1,000,000$$
 
-- **Total Mapped Reads**: 使用 `samtools view -c -F 4` 统计 BAM 文件中所有比对上的 reads
-- **Scaling Factor**: 结果乘以 $10^6$，表示每百万比对 reads 中的 reads 数
+- **Total Mapped Reads**: counted with `samtools view -c -F 4` over the BAM file
+- **Scaling Factor**: multiplied by $10^6$, i.e. reads per million mapped reads
 
-## CQ Status 判定规则
+## CQ Status Rules
 
-| 条件 | cq_status |
-|------|------------|
-| F_M_CQ.filter.tsv 存在且行数 > 100 | `PASS` |
-| F_M_CQ.filter.tsv 存在但行数 ≤ 100（极少特异区域） | `WARN` |
-| F_M_CQ.filter.tsv 不存在或为空 | `FAIL` |
-| PNG 和 HTML 图表均成功生成 | `PASS`（额外检查） |
+| Condition | cq_status |
+|-----------|-----------|
+| F_M_CQ.filter.tsv exists with > 100 rows | `PASS` |
+| F_M_CQ.filter.tsv exists with ≤ 100 rows (very few specific regions) | `WARN` |
+| F_M_CQ.filter.tsv missing or empty | `FAIL` |
+| PNG and HTML figures both generated | `PASS` (additional check) |
 
 ## Common Pitfalls
 
-1. **BAM 文件未排序或未建立索引** → CQ tools 要求坐标排序的 BAM，运行前确保已执行 `samtools sort` 和 `samtools index`
-2. **雌雄样本标签混淆** → 务必确认 `--f-bam` 是雌性，`--m-bam` 是雄性，否则 CQ 值会颠倒
-3. **窗口大小与步长设置不合理** → 
-   - 小基因组（如昆虫）：建议 `--windows-size 500 --step-size 250`
-   - 大基因组（如哺乳动物）：建议 `--windows-size 1000 --step-size 500`
-4. **CQ 阈值过于严格** → `--cq-value 0.3` 适合大多数情况，若物种性染色体分化不明显可调整为 0.5
-5. **低覆盖噪声干扰** → 适当提高 `--threshold`（如设为 5 或 10）可过滤低质量窗口
-6. **并行模式内存不足** → 大基因组使用 `--parallel 2` 时确保有足够内存，否则改用 `--parallel 1`
-7. **参考基因组版本不一致** → 确保 BAM 和 FASTA 使用相同版本的参考基因组
-8. **HTML 报告无法打开** → 检查浏览器是否允许加载本地 JavaScript，或使用 `python -m http.server` 启动本地服务器查看
+1. **BAM not sorted or not indexed** → CQ tools require coordinate-sorted BAM;
+   ensure `samtools sort` and `samtools index` have been run
+2. **Female/male label confusion** → confirm `--f-bam` is female and `--m-bam`
+   is male, otherwise CQ values are inverted
+3. **Unreasonable window/step settings** →
+   - small genomes (e.g. insects): `--windows-size 500 --step-size 250`
+   - large genomes (e.g. mammals): `--windows-size 1000 --step-size 500`
+4. **CQ threshold too strict** → `--cq-value 0.3` suits most cases; adjust to
+   0.5 if the sex chromosome differentiation is not obvious
+5. **Low-coverage noise** → raise `--threshold` (e.g. 5 or 10) to filter
+   low-quality windows
+6. **Out of memory in parallel mode** → for large genomes ensure sufficient
+   memory with `--parallel 2`, otherwise switch to `--parallel 1`
+7. **Reference genome version mismatch** → BAM and FASTA must use the same
+   reference genome version
+8. **HTML report does not open** → check whether the browser allows local
+   JavaScript, or serve locally with `python -m http.server`
 
 ## Verification Checklist
 
-- [ ] `cq/` 目录含全部产物：`F_M_CQ.filter.tsv`、`chromosome_length.tsv`、`CQ_distribution.png`、`CQ_distribution.html`
-- [ ] `F_M_CQ.filter.tsv` 存在且包含有效数据行（> 100 行为佳）
-- [ ] `chromosome_length.tsv` 存在且包含所有染色体信息
-- [ ] `CQ_distribution.png` 和 `CQ_distribution.html` 均已生成
-- [ ] HTML 报告可在浏览器中正常打开并交互（缩放、悬停显示详情）
-- [ ] CQ 值分布合理：常染色体接近 1.0，性染色体特异区显著偏离
-- [ ] 日志文件 `CQ.log` 无报错信息
+- [ ] `cq/` directory contains all artifacts: `F_M_CQ.filter.tsv`, `chromosome_length.tsv`, `CQ_distribution.png`, `CQ_distribution.html`
+- [ ] `F_M_CQ.filter.tsv` exists with valid data rows (> 100 rows preferred)
+- [ ] `chromosome_length.tsv` exists with all chromosome information
+- [ ] `CQ_distribution.png` and `CQ_distribution.html` both generated
+- [ ] HTML report opens in a browser and is interactive (zoom, hover details)
+- [ ] CQ value distribution is reasonable: autosomes near 1.0, sex-specific regions strongly deviating
+- [ ] Log file `CQ.log` has no errors
 
 ## Advanced Usage
 
-### 自定义窗口参数
+### Custom window parameters
 
-对于特定研究需求，可以调整窗口大小和步长：
+For specific research needs, adjust window size and step:
 
 ```bash
 # 高分辨率分析（小窗口）
@@ -348,7 +360,7 @@ cq-tools cq \
   --step-size 2500
 ```
 
-### 批量分析多个物种
+### Batch analysis of multiple species
 
 ```bash
 for species in species1 species2 species3; do
@@ -361,7 +373,7 @@ for species in species1 species2 species3; do
 done
 ```
 
-### 提取特定染色体的 CQ 结果
+### Extract CQ results for a specific chromosome
 
 ```python
 import pandas as pd
@@ -377,9 +389,10 @@ y_specific.to_csv('Y_chromosome_specific_regions.tsv', sep='\t', index=False)
 print(f"Found {len(y_specific)} Y-specific windows")
 ```
 
-### GFF3 基因注释解读脚本
+### GFF3 gene annotation interpretation script
 
-以下 Python 脚本可以从 GFF3 文件中提取位于 CQ 特异区域内的基因：
+The following Python script extracts genes located within CQ-specific regions
+from a GFF3 file:
 
 ```python
 #!/usr/bin/env python3
@@ -560,7 +573,7 @@ if __name__ == '__main__':
     main()
 ```
 
-**输出文件格式 (CQ_specific_genes.tsv)：**
+**Output file format (CQ_specific_genes.tsv):**
 
 ```tsv
 cq_chrom	cq_start	cq_end	cq_value	f_cpm	m_cpm	gene_chrom	gene_start	gene_end	gene_strand	gene_id	gene_name	overlap_start	overlap_end	overlap_length	gene_length	overlap_ratio	source
@@ -569,28 +582,28 @@ chrY	500	1500	0.008	0.6	75.2	chrY	1200	2000	-	gene_002	Y_gene_2	1200	1500	301	80
 ...
 ```
 
-**字段说明：**
-- `cq_*`: CQ 窗口的坐标和数值
-- `gene_*`: 基因的坐标、ID、名称和链方向
-- `overlap_*`: 重叠区域的详细信息
-- `overlap_ratio`: 重叠长度占基因总长度的比例 (0-1)
+**Field descriptions:**
+- `cq_*`: coordinates and values of the CQ window
+- `gene_*`: gene coordinates, ID, name, and strand
+- `overlap_*`: overlap region details
+- `overlap_ratio`: fraction of the gene length covered by the overlap (0-1)
 
-**高级用法：**
+**Advanced usage:**
 
 ```bash
-# 只保留完全包含在 CQ 区域内的基因（重叠比例 ≥ 0.9）
+# keep only genes fully contained in CQ regions (overlap ratio ≥ 0.9)
 python extract_cq_genes.py \
     --cq-result ./results/cq/F_M_CQ.filter.tsv \
     --gff3 /data/annotation/genome.gff3 \
     --output ./results/cq/CQ_specific_genes_high_confidence.tsv \
     --min-overlap-ratio 0.9
 
-# 提取雄性特异区域内的基因（CQ < 0.1）
+# extract genes in male-specific regions (CQ < 0.1)
 python extract_cq_genes.py \
     --cq-result ./results/cq/F_M_CQ.filter.tsv \
     --gff3 /data/annotation/genome.gff3 \
     --output ./results/cq/Male_specific_genes.tsv
 
-# 后续筛选雄性特异基因
+# subsequent filtering of male-specific genes
 awk '$4 < 0.1' ./results/cq/Male_specific_genes.tsv > ./results/cq/Male_specific_only.tsv
 ```
