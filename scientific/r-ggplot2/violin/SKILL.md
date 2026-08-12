@@ -5,7 +5,7 @@ description: >
   brackets (asterisks marked with black horizontal lines connecting groups). For
   expression distribution comparison between groups.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 category: data-viz
 metadata:

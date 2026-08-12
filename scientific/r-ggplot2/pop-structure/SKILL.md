@@ -7,7 +7,7 @@ description: >
   call. Suitable for visualizing genetic ancestry structure across populations and K values
   simultaneously.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 category: data-viz
 metadata:

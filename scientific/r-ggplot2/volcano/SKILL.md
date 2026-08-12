@@ -5,7 +5,7 @@ description: >
   or similar omics data. Produces publication-ready figures with significance (P-value /
   adjusted P-value) on Y-axis and fold change on X-axis, with optional gene labeling.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 category: data-viz
 metadata:

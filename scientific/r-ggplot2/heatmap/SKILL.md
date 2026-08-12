@@ -8,7 +8,7 @@ description: >
   Produces publication-ready figures with clustering and annotation bars.
   Supports ggplot2 (small gene sets), ComplexHeatmap (recommended), and pheatmap.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 category: data-viz
 metadata:
@@ -32,10 +32,11 @@ your data. For large matrices (> 50 genes), dedicated packages
 - **Input**: A matrix with genes as rows, samples as columns.
   - From `bulk-rnaseq`: raw counts (`expression_raw_matrix.csv`)
     or TMM-normalized FPKM (`expression_tmm_fpkm_matrix.csv`).
-  - **通用输入约定**：任意 TMM 归一化 FPKM 表达矩阵均可直接使用（行=基因、列=样本），
-    不限于特定文件名——只需确认矩阵值类型与所选 Scenario 匹配。
-- **Python 替代实现**：同场景热图可用 [`scientific/seaborn`](../seaborn/SKILL.md)
-  的 clustermap 章节实现（预处理逻辑完全一致）。
+  - **Generic input convention**: any TMM-normalized FPKM expression matrix works
+    directly (rows = genes, columns = samples), regardless of the file name — just
+    make sure the value type matches the chosen scenario.
+- **Python alternative**: the same heatmap scenarios are covered in the clustermap
+  section of [`scientific/seaborn`](../seaborn/SKILL.md) (identical preprocessing logic).
 - **Optional**: Group annotation columns (e.g., Ctrl vs Treatment, time points).
 - **Output**: PDF + TIFF pair at 15.92 × 10 cm (or proportional height), 300 DPI for TIFF.
 

@@ -7,7 +7,7 @@ description: >
   KEGG codes. Uses OrgDb from r-enrich-orgdb. Produces publication-ready dotplot, barplot,
   cnetplot and results tables.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,81 +19,97 @@ metadata:
 
 ## Overview
 
-从差异基因列表出发，进行 KEGG 通路富集分析，识别差异基因显著富集的代谢和信号通路。
+Starting from a differential gene list, perform KEGG pathway enrichment analysis to
+identify metabolic and signaling pathways significantly enriched among the
+differential genes.
 
-两种模式：
-- **Mode A — 有 KEGG 物种代码**（如 hsa, mmu, sce）：使用 `clusterProfiler::enrichKEGG()`，可直接从 KEGG 在线数据库获取通路信息。支持 `pathview` 通路图着色。
-- **Mode B — 无 KEGG 物种代码**（非模式物种）：使用 `clusterProfiler::enricher()` + 本地 gene2pathway 注释文件构建的 TERM2GENE/TERM2NAME。不依赖 KEGG 在线数据库，也不需 ENTREZID 转换。
+Two modes:
+- **Mode A — species with a KEGG organism code** (e.g. hsa, mmu, sce): uses
+  `clusterProfiler::enrichKEGG()`, which retrieves pathway information directly
+  from the KEGG online database. Supports `pathview` pathway coloring.
+- **Mode B — species without a KEGG code** (non-model species): uses
+  `clusterProfiler::enricher()` with TERM2GENE/TERM2NAME built from a local
+  gene2pathway annotation file. No dependency on the KEGG online database and no
+  ENTREZID conversion required.
 
-核心能力：
-- Mode A: `enrichKEGG()` + `bitr()` ENTREZID 转换 + 可选 `pathview` 通路着色
-- Mode B: `enricher()` + 本地 TERM2GENE/TERM2NAME，原生基因 ID 直接使用
-- 输出出版物级可视化图表（dotplot, barplot, cnetplot）
+Core capabilities:
+- Mode A: `enrichKEGG()` + `bitr()` ENTREZID conversion + optional `pathview`
+  pathway coloring
+- Mode B: `enricher()` + local TERM2GENE/TERM2NAME, native gene IDs used directly
+- Publication-grade figures (dotplot, barplot, cnetplot)
 
-依赖前置技能 `r-enrich-orgdb` 产出的 OrgDb 包名（Mode A 用于 `bitr()` ID 转换）。
+Depends on the OrgDb package name produced by `r-enrich-orgdb` (Mode A uses it for
+`bitr()` ID conversion).
 
 ## When to Use
 
-- 差异表达分析完成后，识别差异基因富集的 KEGG 代谢和信号通路
-- Mode A：模式物种（人、小鼠、大鼠、斑马鱼、拟南芥等），在 KEGG 数据库中有收录
-- Mode B：非模式物种（自定义基因组），无 KEGG organism code，但用户有本地 gene2pathway 注释文件
-- Mode A + pathview：有 logFC 数据，需要在 KEGG 通路图上着色展示上下调分布
+- Identifying KEGG metabolic and signaling pathways enriched among differential
+  genes after DE analysis
+- Mode A: model species (human, mouse, rat, zebrafish, Arabidopsis, etc.) present
+  in the KEGG database
+- Mode B: non-model species (custom genomes) without a KEGG organism code, but the
+  user has a local gene2pathway annotation file
+- Mode A + pathview: logFC data is available and up/down regulation should be
+  shown on KEGG pathway maps
 
-**不适用于：**
-- GO 功能富集分析（使用 `r-enrich-go`）
-- 自定义非 KEGG 通路的富集（可用 `enricher()` 但不属于本技能范围）
+**Not suitable for:**
+- GO functional enrichment (use `r-enrich-go`)
+- Enrichment of custom non-KEGG pathways (`enricher()` can do it, but it is out of
+  scope for this skill)
 
 ## Input
 
-### 模式选择
+### Mode selection
 
-| 参数 | 说明 |
-|------|------|
-| `mode` | `"A"`（默认）或 `"B"` |
+| Parameter | Description |
+|-----------|-------------|
+| `mode` | `"A"` (default) or `"B"` |
 
-### Mode A — enrichKEGG（有物种代码）
+### Mode A — enrichKEGG (species code available)
 
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `gene_file` | 差异基因文件，CSV 或 TSV，含标题行 | `/path/to/de_genes.csv` |
-| `gene_col` | 基因 ID 列名 | `"gene_id"` |
-| `orgdb_name` | OrgDb 包名，来自 r-enrich-orgdb，用于 bitr() ID 转换 | `"org.Hs.eg.db"` |
-| `key_type` | 输入基因 ID 类型 | `"SYMBOL"` |
-| `kegg_organism` | KEGG 物种代码（小写 3-4 字母） | `"hsa"` |
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `gene_file` | Differential gene file, CSV or TSV, with header row | `/path/to/de_genes.csv` |
+| `gene_col` | Gene ID column name | `"gene_id"` |
+| `orgdb_name` | OrgDb package name from r-enrich-orgdb, used for bitr() ID conversion | `"org.Hs.eg.db"` |
+| `key_type` | Input gene ID type | `"SYMBOL"` |
+| `kegg_organism` | KEGG organism code (3-4 lowercase letters) | `"hsa"` |
 
-### Mode B — enricher（无物种代码，本地注释文件）
+### Mode B — enricher (no species code, local annotation file)
 
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `gene_file` | 差异基因文件，CSV 或 TSV，含标题行 | `/path/to/de_genes.csv` |
-| `gene_col` | 基因 ID 列名 | `"gene_id"` |
-| `kegg_file` | gene2pathway 注释文件，Tab 分隔 | `/path/to/gene2pathway.txt` |
-| `pathway_desc_file` | （可选）通路描述文件，Tab 分隔（PATHWAY, DESCRIPTION） | `/path/to/pathway_desc.txt` |
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `gene_file` | Differential gene file, CSV or TSV, with header row | `/path/to/de_genes.csv` |
+| `gene_col` | Gene ID column name | `"gene_id"` |
+| `kegg_file` | gene2pathway annotation file, tab-separated | `/path/to/gene2pathway.txt` |
+| `pathway_desc_file` | (optional) pathway description file, tab-separated (PATHWAY, DESCRIPTION) | `/path/to/pathway_desc.txt` |
 
-> **关键区别**：Mode B 不需要 `orgdb_name`、`key_type`、`kegg_organism` 参数。基因 ID 直接用原始格式，无需 `bitr()` 转换。`enricher()` 不限定 ENTREZID。
+> **Key difference**: Mode B does not need `orgdb_name`, `key_type`, or
+> `kegg_organism`. Gene IDs are used in their original format with no `bitr()`
+> conversion. `enricher()` does not require ENTREZID.
 
-### 通用 Optional
+### Common optional parameters
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `pvalue_cutoff` | 富集 P 值阈值 | `0.05` |
-| `qvalue_cutoff` | BH 矫正后 P 值阈值 | `0.2` |
-| `p_adjust_method` | 多重检验矫正方法 | `"BH"` |
-| `min_gs_size` | 通路最小基因数 | `10` |
-| `max_gs_size` | 通路最大基因数 | `500` |
-| `output_dir` | 输出目录 | `"."` |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `pvalue_cutoff` | Enrichment p-value cutoff | `0.05` |
+| `qvalue_cutoff` | BH-adjusted p-value cutoff | `0.2` |
+| `p_adjust_method` | Multiple testing correction method | `"BH"` |
+| `min_gs_size` | Minimum gene count per pathway | `10` |
+| `max_gs_size` | Maximum gene count per pathway | `500` |
+| `output_dir` | Output directory | `"."` |
 
-### Mode A 专属参数（pathview）
+### Mode A exclusive parameters (pathview)
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `use_pathview` | 是否用 pathview 生成通路着色图 | `FALSE` |
-| `logfc_col` | logFC 列名（use_pathview=TRUE 时必需） | `NULL` |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `use_pathview` | Whether to generate pathway coloring figures with pathview | `FALSE` |
+| `logfc_col` | logFC column name (required when use_pathview=TRUE) | `NULL` |
 
-### KEGG 物种代码参考（Mode A）
+### KEGG organism code reference (Mode A)
 
-| 代码 | 物种 |
-|------|------|
+| Code | Species |
+|------|---------|
 | `hsa` | Homo sapiens (human) |
 | `mmu` | Mus musculus (mouse) |
 | `rno` | Rattus norvegicus (rat) |
@@ -105,13 +121,13 @@ metadata:
 | `bta` | Bos taurus (cow) |
 | `ssc` | Sus scrofa (pig) |
 
-完整列表：https://www.genome.jp/kegg/catalog/org_list.html
+Full list: https://www.genome.jp/kegg/catalog/org_list.html
 
-### gene2pathway 格式说明（Mode B）
+### gene2pathway format (Mode B)
 
-与 `r-enrich-orgdb` 的 Mode B 共用同一个文件。
+The same file is shared with `r-enrich-orgdb` Mode B.
 
-**2 列格式**（最简，通路描述用 PATHWAY ID 本身）：
+**2-column format** (simplest; pathway description falls back to the PATHWAY ID):
 ```
 GID	PATHWAY
 gene_001	path:00010
@@ -120,7 +136,7 @@ gene_001	path:00020
 gene_003	path:00020
 ```
 
-**3 列格式**（推荐，含通路描述，自动提取 TERM2NAME）：
+**3-column format** (recommended; includes descriptions, TERM2NAME auto-extracted):
 ```
 GID	PATHWAY	DESCRIPTION
 gene_001	path:00010	Glycolysis / Gluconeogenesis
@@ -129,7 +145,7 @@ gene_001	path:00020	Citrate cycle (TCA cycle)
 gene_003	path:00020	Citrate cycle (TCA cycle)
 ```
 
-**pathway_desc_file 格式**（可选，2 列，文件不含基因 ID）：
+**pathway_desc_file format** (optional, 2 columns, no gene IDs):
 ```
 PATHWAY	DESCRIPTION
 path:00010	Glycolysis / Gluconeogenesis
@@ -137,9 +153,9 @@ path:00020	Citrate cycle (TCA cycle)
 path:03010	Ribosome
 ```
 
-### 输入基因文件格式
+### Input gene file format
 
-与 r-enrich-go 相同，CSV 或 TSV，含标题行。
+Same as r-enrich-go: CSV or TSV with a header row.
 
 ```csv
 gene_id,log2FoldChange,pvalue
@@ -150,64 +166,64 @@ EGFR,1.5,0.012
 
 ## Output
 
-### 目录结构
+### Directory structure
 
 ```
 {output_dir}/
-├── kegg_enrichment_results.csv        # 全部富集分析结果
-├── kegg_enrichment_significant.csv    # 显著条目（qvalue < cutoff）
-├── kegg_dotplot.pdf                   # 气泡图
-├── kegg_dotplot.tiff                  # 气泡图（300 DPI）
-├── kegg_barplot.pdf                   # 柱状图
-├── kegg_barplot.tiff                  # 柱状图
-├── kegg_cnetplot.pdf                  # （可选）基因-通路网络图
-├── kegg_cnetplot.tiff                 # （可选）
-└── pathview/                          # （仅 Mode A + use_pathview=TRUE）
+├── kegg_enrichment_results.csv        # full enrichment results
+├── kegg_enrichment_significant.csv    # significant terms (qvalue < cutoff)
+├── kegg_dotplot.pdf                   # dotplot
+├── kegg_dotplot.tiff                  # dotplot (300 DPI)
+├── kegg_barplot.pdf                   # barplot
+├── kegg_barplot.tiff                  # barplot
+├── kegg_cnetplot.pdf                  # (optional) gene-pathway network
+├── kegg_cnetplot.tiff                 # (optional)
+└── pathview/                          # (Mode A + use_pathview=TRUE only)
     ├── {organism}{pathway_id}.png
     └── {organism}{pathway_id}.pathview.png
 ```
 
-### 输出文件说明
+### Output file descriptions
 
-| 文件 | 说明 |
-|------|------|
-| `kegg_enrichment_results.csv` | 全量结果表，含列：ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count |
-| `kegg_enrichment_significant.csv` | 仅保留 `p.adjust < qvalue_cutoff` 的行 |
-| `kegg_dotplot.pdf/.tiff` | 气泡图：纵轴通路名，横轴 GeneRatio，颜色 p.adjust，大小 Count |
-| `kegg_barplot.pdf/.tiff` | 柱状图：纵轴通路名，横轴 Count，颜色 p.adjust |
-| `kegg_cnetplot.pdf/.tiff` | 基因-通路网络图（仅当显著通路 2-8 个时生成） |
-| `pathview/*.png` | （仅 Mode A）KEGG 通路着色图 |
+| File | Description |
+|------|-------------|
+| `kegg_enrichment_results.csv` | Full result table with columns: ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count |
+| `kegg_enrichment_significant.csv` | Rows with `p.adjust < qvalue_cutoff` only |
+| `kegg_dotplot.pdf/.tiff` | Dotplot: Y axis = pathway names, X axis = GeneRatio, color = p.adjust, size = Count |
+| `kegg_barplot.pdf/.tiff` | Barplot: Y axis = pathway names, X axis = Count, color = p.adjust |
+| `kegg_cnetplot.pdf/.tiff` | Gene-pathway network (generated only when 2-8 significant pathways exist) |
+| `pathview/*.png` | (Mode A only) KEGG pathway coloring figures |
 
 ## Workflow
 
-### Mode A — enrichKEGG（有物种代码）
+### Mode A — enrichKEGG (species code available)
 
 ```
-Step 1: 加载 R 包 + OrgDb
-Step 2: 读取基因文件
-Step 3: bitr() 转换为 ENTREZID
-Step 4: enrichKEGG() 执行富集分析
-Step 5: 导出结果表
-Step 6: dotplot / barplot / cnetplot 可视化
-Step 7: 可选 pathview() 通路着色
+Step 1: Load R packages + OrgDb
+Step 2: Read the gene file
+Step 3: bitr() conversion to ENTREZID
+Step 4: enrichKEGG() performs the enrichment analysis
+Step 5: Export result tables
+Step 6: dotplot / barplot / cnetplot visualization
+Step 7: optional pathview() pathway coloring
 ```
 
-### Mode B — enricher（无物种代码，本地 TERM2GENE）
+### Mode B — enricher (no species code, local TERM2GENE)
 
 ```
-Step 1: 加载 R 包（clusterProfiler, enrichplot, ggplot2, dplyr）
-Step 2: 读取基因文件，提取基因列表（原生ID，不转换）
-Step 3: 读取 gene2pathway 文件，构建 TERM2GENE 和 TERM2NAME
-Step 4: enricher() 执行富集分析
-Step 5: 导出结果表
-Step 6: dotplot / barplot / cnetplot 可视化
+Step 1: Load R packages (clusterProfiler, enrichplot, ggplot2, dplyr)
+Step 2: Read the gene file, extract the gene list (native IDs, no conversion)
+Step 3: Read the gene2pathway file, build TERM2GENE and TERM2NAME
+Step 4: enricher() performs the enrichment analysis
+Step 5: Export result tables
+Step 6: dotplot / barplot / cnetplot visualization
 ```
 
-> Mode B 不使用 `bitr()`、`OrgDb`、`kegg_organism` 和 `pathview`。
+> Mode B does not use `bitr()`, `OrgDb`, `kegg_organism`, or `pathview`.
 
 ## One-Shot Recipe
 
-### 参数声明（二选一）
+### Parameter declaration (choose one)
 
 ```r
 # ── Mode A: enrichKEGG ──
@@ -228,7 +244,7 @@ logfc_col       <- "log2FoldChange"
 # pathway_desc_file <- NULL   # Optional: path to pathway description file
 ```
 
-### 执行代码
+### Execution code
 
 ```r
 # ── Common parameters ──
@@ -495,40 +511,52 @@ if (mode == "A" && use_pathview) {
 message(sprintf("\nKEGG enrichment analysis complete (Mode %s).", mode))
 ```
 
-## Mode A vs Mode B 对照
+## Mode A vs Mode B comparison
 
-| 特性 | Mode A (enrichKEGG) | Mode B (enricher) |
-|------|---------------------|-------------------|
-| 适用物种 | KEGG 收录的模式物种 | 任意物种（本地注释） |
-| 关键参数 | `kegg_organism` | `kegg_file`（gene2pathway） |
-| 基因 ID 要求 | 必须 ENTREZID | 原生 ID 即可 |
-| ID 转换 | `bitr()` + OrgDb | 不需要 |
-| OrgDb 依赖 | 需要 | 不需要 |
-| 背景基因集 | KEGG 数据库全基因组 | TERM2GENE 中所有基因 |
-| 通路图着色 | `pathview` | 不支持 |
-| 网络依赖 | 需要（KEGG API） | 不需要 |
+| Feature | Mode A (enrichKEGG) | Mode B (enricher) |
+|---------|---------------------|-------------------|
+| Applicable species | Model species in KEGG | Any species (local annotation) |
+| Key parameter | `kegg_organism` | `kegg_file` (gene2pathway) |
+| Gene ID requirement | ENTREZID required | Native IDs accepted |
+| ID conversion | `bitr()` + OrgDb | Not needed |
+| OrgDb dependency | Required | Not needed |
+| Background gene set | KEGG database whole genome | All genes in TERM2GENE |
+| Pathway coloring | `pathview` | Not supported |
+| Network dependency | Required (KEGG API) | Not needed |
 
 ## Common Pitfalls
 
-1. **Mode A: enrichKEGG 必须用 ENTREZID** → 无论输入基因是什么 ID 类型，`enrichKEGG()` 只接受 ENTREZID。必须先用 `bitr()` 转换。
-2. **Mode A: KEGG organism code 大小写** → 代码必须小写（`"hsa"` 而非 `"HSA"`）。大写代码静默返回零结果。
-3. **Mode A: bitr() 转换率低** → 如果不到 50% 的基因被转换为 ENTREZID，说明 `key_type` 与实际 ID 类型不匹配。
-4. **Mode B: TERM2GENE 列顺序** → `enricher()` 的 `TERM2GENE` 第一列是 term（通路 ID），第二列是 gene。gene2pathway 文件通常是 GID 在前、PATHWAY 在后，代码已自动交换列顺序。
-5. **Mode B: gene2pathway 基因 ID 与输入不一致** → `enricher()` 直接按字符串匹配。gene2pathway 中的基因 ID 格式必须与输入基因文件的 `gene_col` 列完全一致，包括大小写。
-6. **Mode B: 背景基因集默认是所有注释基因** → `enricher()` 以 TERM2GENE 中所有出现过的基因作为背景（universe）。这通常合理，但如果注释文件只覆盖了部分基因，可能影响富集显著性。
-7. **Mode B: 通路描述缺失** → 如果只提供 2 列 gene2pathway，通路描述使用 PATHWAY ID 本身。建议提供 3 列文件（GID, PATHWAY, DESCRIPTION）使图表可读。
+1. **Mode A: enrichKEGG requires ENTREZID** → regardless of the input ID type,
+   `enrichKEGG()` only accepts ENTREZID. Always convert with `bitr()` first.
+2. **Mode A: KEGG organism code case sensitivity** → the code must be lowercase
+   (`"hsa"`, not `"HSA"`). Uppercase codes silently return zero results.
+3. **Mode A: low bitr() conversion rate** → if fewer than 50% of genes convert to
+   ENTREZID, the `key_type` does not match the actual ID type.
+4. **Mode B: TERM2GENE column order** → in `enricher()`, the first TERM2GENE column
+   is the term (pathway ID) and the second is the gene. gene2pathway files usually
+   have GID first and PATHWAY second; the code already swaps the column order.
+5. **Mode B: gene ID mismatch between gene2pathway and input** → `enricher()`
+   matches by exact strings. Gene ID formats in gene2pathway must exactly match the
+   `gene_col` column of the input gene file, including case.
+6. **Mode B: default background is all annotated genes** → `enricher()` uses all
+   genes appearing in TERM2GENE as the background universe. This is usually
+   reasonable, but if the annotation file covers only a subset of genes, enrichment
+   significance may be affected.
+7. **Mode B: missing pathway descriptions** → if only the 2-column gene2pathway is
+   provided, pathway descriptions fall back to the PATHWAY ID. Provide the
+   3-column file (GID, PATHWAY, DESCRIPTION) for readable figures.
 
 ## Verification Checklist
 
-- [ ] Mode A: `bitr()` 成功转换 ID（`id_map` 行数 > 0，建议转换率 > 50%）
-- [ ] Mode B: TERM2GENE 构建正确（第一列 PATHWAY，第二列 GENE）
-- [ ] Mode B: 输入基因与 TERM2GENE 中基因 ID 格式一致（匹配数 > 0）
-- [ ] `enrichKEGG()` / `enricher()` 返回非空结果（`nrow(ekegg) > 0`）
-- [ ] `kegg_enrichment_results.csv` 包含列：ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count
-- [ ] `kegg_enrichment_significant.csv` 仅含 `p.adjust < qvalue_cutoff` 的行
-- [ ] Dotplot：纵轴通路名可读无截断，横轴 GeneRatio，点颜色 p.adjust，大小 Count
-- [ ] Barplot：纵轴通路名，横轴 Count，柱颜色 p.adjust
-- [ ] Cnetplot：节点含基因和通路两类（条件满足时）
-- [ ] 所有图表导出 PDF + TIFF 双格式，TIFF 300 DPI
-- [ ] 图表高度随通路数自适应（~0.28 cm/通路）
-- [ ] Mode A + pathview: `pathview/*.png` 存在，红=上调，蓝=下调
+- [ ] Mode A: `bitr()` converts IDs successfully (`id_map` rows > 0; conversion rate > 50% recommended)
+- [ ] Mode B: TERM2GENE built correctly (first column PATHWAY, second column GENE)
+- [ ] Mode B: input gene ID format matches TERM2GENE genes (match count > 0)
+- [ ] `enrichKEGG()` / `enricher()` returns non-empty results (`nrow(ekegg) > 0`)
+- [ ] `kegg_enrichment_results.csv` contains columns: ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count
+- [ ] `kegg_enrichment_significant.csv` contains only rows with `p.adjust < qvalue_cutoff`
+- [ ] Dotplot: pathway names readable with no truncation, X axis = GeneRatio, dot color = p.adjust, size = Count
+- [ ] Barplot: Y axis = pathway names, X axis = Count, bar color = p.adjust
+- [ ] Cnetplot: nodes include both genes and pathways (when condition met)
+- [ ] All figures exported in PDF + TIFF dual formats, TIFF at 300 DPI
+- [ ] Figure height adapts to pathway count (~0.28 cm/pathway)
+- [ ] Mode A + pathview: `pathview/*.png` exists, red = up-regulated, blue = down-regulated

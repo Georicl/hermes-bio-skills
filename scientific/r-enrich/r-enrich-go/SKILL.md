@@ -6,7 +6,7 @@ description: >
   OrgDb from r-enrich-orgdb. Supports BP, CC, MF ontologies with BH-adjusted p-values.
   Produces publication-ready dotplot, barplot, cnetplot, emapplot and results tables.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -18,62 +18,66 @@ metadata:
 
 ## Overview
 
-从差异基因列表出发，进行 Gene Ontology 富集分析，揭示差异基因在 Biological Process（BP）、Cellular Component（CC）、Molecular Function（MF）三个层面的功能富集情况。
+Starting from a differential gene list, perform Gene Ontology enrichment analysis to
+reveal the functional enrichment of differentially expressed genes across the three
+ontologies: Biological Process (BP), Cellular Component (CC), and Molecular Function (MF).
 
-核心能力：
-- 基于 `clusterProfiler::enrichGO()` 进行超几何检验富集分析
-- 输出完整和显著的富集结果表格
-- 生成出版物级可视化图表（dotplot, barplot, cnetplot, emapplot）
+Core capabilities:
+- Hypergeometric enrichment analysis via `clusterProfiler::enrichGO()`
+- Full and significant enrichment result tables
+- Publication-grade figures (dotplot, barplot, cnetplot, emapplot)
 
-依赖前置技能 `r-enrich-orgdb` 产出的 OrgDb 包名。
+Depends on the OrgDb package name produced by the prerequisite skill `r-enrich-orgdb`.
 
 ## When to Use
 
-- 差异表达分析（DESeq2, edgeR, limma）完成后，解释差异基因的功能分布
-- 需要识别差异基因显著富集的生物学过程（BP）、细胞组分（CC）或分子功能（MF）
-- 需要生成 GO 富集分析的标准出版图表
+- Interpreting the functional distribution of differential genes after DE analysis
+  (DESeq2, edgeR, limma)
+- Identifying biological processes (BP), cellular components (CC), or molecular
+  functions (MF) significantly enriched among differential genes
+- Generating standard publication figures for GO enrichment analysis
 
-**不适用于：**
-- KEGG 通路富集分析（使用 `r-enrich-kegg`）
-- GSEA 基因集富集分析（使用 `clusterProfiler::gseGO()`）
-- 不依赖 OrgDb 的自定义富集（使用 `clusterProfiler::enricher()`）
-- 仅需要基因 ID 对应的 GO 注释（使用 `select()` 查询 OrgDb）
+**Not suitable for:**
+- KEGG pathway enrichment (use `r-enrich-kegg`)
+- GSEA gene set enrichment (use `clusterProfiler::gseGO()`)
+- Custom enrichment without an OrgDb (use `clusterProfiler::enricher()`)
+- GO annotation lookup for gene IDs only (use `select()` on the OrgDb)
 
 ## Input
 
 ### Required
 
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `gene_file` | 差异基因文件，CSV 或 TSV 格式，必须含标题行 | `/path/to/de_genes.csv` |
-| `gene_col` | 基因 ID 所在的列名 | `"gene_id"` |
-| `orgdb_name` | OrgDb 包名，来自 r-enrich-orgdb 的产物 | `"org.Hs.eg.db"` |
-| `key_type` | 基因 ID 类型，传递给 enrichGO 的 keyType | `"ENTREZID"` |
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `gene_file` | Differential gene file, CSV or TSV, must include a header row | `/path/to/de_genes.csv` |
+| `gene_col` | Column name containing the gene IDs | `"gene_id"` |
+| `orgdb_name` | OrgDb package name from r-enrich-orgdb | `"org.Hs.eg.db"` |
+| `key_type` | Gene ID type passed to enrichGO keyType | `"ENTREZID"` |
 
 ### Optional
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `ont` | GO 本体类别 | `"BP"` |
-| `pvalue_cutoff` | 富集 P 值阈值 | `0.05` |
-| `qvalue_cutoff` | BH 矫正后 P 值阈值 | `0.2` |
-| `p_adjust_method` | 多重检验矫正方法 | `"BH"` |
-| `min_gs_size` | GO term 最小基因数 | `10` |
-| `max_gs_size` | GO term 最大基因数 | `500` |
-| `output_dir` | 输出目录 | `"."` |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `ont` | GO ontology | `"BP"` |
+| `pvalue_cutoff` | Enrichment p-value cutoff | `0.05` |
+| `qvalue_cutoff` | BH-adjusted p-value cutoff | `0.2` |
+| `p_adjust_method` | Multiple testing correction method | `"BH"` |
+| `min_gs_size` | Minimum gene count per GO term | `10` |
+| `max_gs_size` | Maximum gene count per GO term | `500` |
+| `output_dir` | Output directory | `"."` |
 
-### ont 取值说明
+### ont values
 
-| 值 | 含义 |
-|----|------|
-| `"BP"` | Biological Process（生物学过程） |
-| `"CC"` | Cellular Component（细胞组分） |
-| `"MF"` | Molecular Function（分子功能） |
-| `"ALL"` | 三者分别执行，各输出一份独立结果 |
+| Value | Meaning |
+|-------|---------|
+| `"BP"` | Biological Process |
+| `"CC"` | Cellular Component |
+| `"MF"` | Molecular Function |
+| `"ALL"` | Run all three separately, one output set each |
 
-### 输入文件格式
+### Input file format
 
-CSV 示例（逗号分隔）：
+CSV example (comma-separated):
 ```csv
 gene_id,log2FoldChange,pvalue
 BRCA1,2.3,0.001
@@ -81,7 +85,7 @@ TP53,-1.8,0.003
 EGFR,1.5,0.012
 ```
 
-TSV 示例（Tab 分隔）：
+TSV example (tab-separated):
 ```
 gene_id	log2FoldChange	pvalue
 BRCA1	2.3	0.001
@@ -90,46 +94,47 @@ TP53	-1.8	0.003
 
 ## Output
 
-### 目录结构
+### Directory structure
 
 ```
 {output_dir}/
-├── go_{ont}_enrichment_results.csv     # 全部富集分析结果
-├── go_{ont}_enrichment_significant.csv # 显著条目（qvalue < cutoff）
-├── go_{ont}_dotplot.pdf               # 气泡图（PDF矢量图）
-├── go_{ont}_dotplot.tiff              # 气泡图（300 DPI TIFF）
-├── go_{ont}_barplot.pdf               # 柱状图
-├── go_{ont}_barplot.tiff              # 柱状图
-├── go_{ont}_cnetplot.pdf              # （可选）基因-概念网络图
-├── go_{ont}_cnetplot.tiff             # （可选）
-├── go_{ont}_emapplot.pdf              # （可选）富集网络图
-└── go_{ont}_emapplot.tiff             # （可选）
+├── go_{ont}_enrichment_results.csv     # full enrichment results
+├── go_{ont}_enrichment_significant.csv # significant terms (qvalue < cutoff)
+├── go_{ont}_dotplot.pdf               # dotplot (PDF vector)
+├── go_{ont}_dotplot.tiff              # dotplot (300 DPI TIFF)
+├── go_{ont}_barplot.pdf               # barplot
+├── go_{ont}_barplot.tiff              # barplot
+├── go_{ont}_cnetplot.pdf              # (optional) gene-concept network
+├── go_{ont}_cnetplot.tiff             # (optional)
+├── go_{ont}_emapplot.pdf              # (optional) enrichment map
+└── go_{ont}_emapplot.tiff             # (optional)
 ```
 
-若 `ont = "ALL"`，对 BP/CC/MF 各输出一份，文件名中的 `{ont}` 分别为 `BP`、`CC`、`MF`。
+When `ont = "ALL"`, one set is produced for each of BP/CC/MF; the `{ont}` in file
+names becomes `BP`, `CC`, `MF` respectively.
 
-### 输出文件说明
+### Output file descriptions
 
-| 文件 | 说明 |
-|------|------|
-| `go_{ont}_enrichment_results.csv` | 全量结果表，含列：ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count |
-| `go_{ont}_enrichment_significant.csv` | 仅保留 `p.adjust < qvalue_cutoff` 的行 |
-| `go_{ont}_dotplot.pdf/.tiff` | 气泡图：纵轴 GO term，横轴 GeneRatio，颜色对应 p.adjust，气泡大小对应 Count |
-| `go_{ont}_barplot.pdf/.tiff` | 柱状图：纵轴 GO term，横轴 Count，颜色对应 p.adjust |
-| `go_{ont}_cnetplot.pdf/.tiff` | 基因-概念网络图：展示哪些基因映射到哪些 GO term（仅当显著条目 3-10 个时生成） |
-| `go_{ont}_emapplot.pdf/.tiff` | 富集网络图：展示 GO term 之间的语义相似性网络（仅当显著条目 5-50 个时生成） |
+| File | Description |
+|------|-------------|
+| `go_{ont}_enrichment_results.csv` | Full result table with columns: ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count |
+| `go_{ont}_enrichment_significant.csv` | Rows with `p.adjust < qvalue_cutoff` only |
+| `go_{ont}_dotplot.pdf/.tiff` | Dotplot: Y axis = GO terms, X axis = GeneRatio, color = p.adjust, dot size = Count |
+| `go_{ont}_barplot.pdf/.tiff` | Barplot: Y axis = GO terms, X axis = Count, color = p.adjust |
+| `go_{ont}_cnetplot.pdf/.tiff` | Gene-concept network showing which genes map to which GO terms (generated only when 3-10 significant terms exist) |
+| `go_{ont}_emapplot.pdf/.tiff` | Enrichment map showing the semantic similarity network among GO terms (generated only when 5-50 significant terms exist) |
 
 ## Workflow
 
 ```
-Step 1: 加载 R 包（clusterProfiler, enrichplot, ggplot2, dplyr） + OrgDb
-Step 2: 读取基因文件，按 gene_col 提取基因列表
-Step 3: enrichGO() 执行富集分析
-Step 4: 导出结果表（完整 + 显著筛选）
-Step 5: dotplot() — 气泡图（top 30 terms）
-Step 6: barplot() — 柱状图（top 30 terms）
-Step 7: cnetplot() — 基因-概念网络（条件触发：3 ≤ 显著条目 ≤ 10）
-Step 8: emapplot() — 富集网络（条件触发：5 ≤ 显著条目 ≤ 50）
+Step 1: Load R packages (clusterProfiler, enrichplot, ggplot2, dplyr) + OrgDb
+Step 2: Read the gene file, extract the gene list by gene_col
+Step 3: enrichGO() performs the enrichment analysis
+Step 4: Export result tables (full + significant subset)
+Step 5: dotplot() — dotplot (top 30 terms)
+Step 6: barplot() — barplot (top 30 terms)
+Step 7: cnetplot() — gene-concept network (conditional: 3 ≤ significant terms ≤ 10)
+Step 8: emapplot() — enrichment map (conditional: 5 ≤ significant terms ≤ 50)
 ```
 
 ## One-Shot Recipe
@@ -309,25 +314,37 @@ message("\nGO enrichment analysis complete.")
 
 ## Common Pitfalls
 
-1. **基因 ID 类型不匹配** → `keyType` 必须与 `gene_col` 列中标识符类型一致。若基因是 SYMBOL 但 `keyType = "ENTREZID"`，`enrichGO()` 返回零结果。先用 `bitr()` 转换 ID 类型。
-2. **零富集结果** → 检查 `pvalueCutoff` 和 `qvalueCutoff` 是否过严。探索性分析可放宽至 `pvalue_cutoff = 0.1, qvalue_cutoff = 0.3`。
-3. **背景基因集过小** → `enrichGO()` 以 OrgDb 中所有带 GO 注释的基因为背景。若自定义构建的 OrgDb 覆盖不足，富集结果会很稀疏。确保 gene2go 文件涵盖足够多的基因。
-4. **Dotplot 纵轴截断** → 当 `showCategory > 30` 时，GO term 标签重叠。限制为 top 20-30 个，或增大 `fig_h`。
-5. **Cnetplot 单条目失败** → `cnetplot()` 至少需要 2 个 term 才能绘制边。已通过 `n_sig >= 3` 守卫条件规避。
-6. **Emapplot 性能** → `pairwise_termsim()` 计算 term 间语义相似度，当显著条目 > 100 时很慢。已限制 `showCategory = 30`。
-7. **中文字符渲染** → 若 GO term 描述含中文，PDF 输出可能显示为空格。使用 `showtext` 包加载中文字体，或切换到 Arial Unicode MS。
+1. **Gene ID type mismatch** → `keyType` must match the identifier type in the
+   `gene_col` column. If genes are SYMBOLs but `keyType = "ENTREZID"`, `enrichGO()`
+   returns zero results. Convert ID types with `bitr()` first.
+2. **Zero enrichment results** → check whether `pvalueCutoff` and `qvalueCutoff`
+   are too strict. For exploratory analysis, relax to
+   `pvalue_cutoff = 0.1, qvalue_cutoff = 0.3`.
+3. **Background gene set too small** → `enrichGO()` uses all GO-annotated genes in
+   the OrgDb as background. If a custom-built OrgDb has insufficient coverage,
+   results will be sparse. Ensure the gene2go file covers enough genes.
+4. **Dotplot Y axis truncation** → GO term labels overlap when `showCategory > 30`.
+   Limit to top 20-30 terms, or increase `fig_h`.
+5. **Cnetplot fails with a single term** → `cnetplot()` needs at least 2 terms to
+   draw edges. Already guarded by the `n_sig >= 3` condition.
+6. **Emapplot performance** → `pairwise_termsim()` computes semantic similarity
+   between terms and becomes slow when significant terms exceed 100. Already
+   limited to `showCategory = 30`.
+7. **CJK character rendering** → if GO term descriptions contain Chinese
+   characters, PDF output may render as blank boxes. Use the `showtext` package to
+   load a CJK font, or switch to Arial Unicode MS.
 
 ## Verification Checklist
 
-- [ ] 基因列表从 CSV/TSV 正确加载，`gene_col` 列识别正确
-- [ ] `enrichGO()` 返回非空结果（`nrow(ego) > 0`）
-- [ ] GO term 按 GeneRatio 降序排列（最有意义的条目在上方）
-- [ ] `go_{ont}_enrichment_results.csv` 包含列：ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count
-- [ ] `go_{ont}_enrichment_significant.csv` 仅含 `p.adjust < qvalue_cutoff` 的行
-- [ ] Dotplot：纵轴 GO term，横轴 GeneRatio，点颜色 = p.adjust，大小 = Count
-- [ ] Barplot：纵轴 GO term，横轴 Count，柱颜色 = p.adjust
-- [ ] Cnetplot：节点含基因和 GO term 两类，边表示归属关系（条件满足时）
-- [ ] Emapplot：展示 term 间语义相似性网络（条件满足时）
-- [ ] 所有图表导出为 PDF + TIFF 双格式，TIFF 分辨率 300 DPI
-- [ ] 图表高度随 term 数量自适应（~0.25 cm/term）
-- [ ] `ont = "ALL"` 时 BP/CC/MF 各生成一套独立文件
+- [ ] Gene list loaded correctly from CSV/TSV, `gene_col` column identified correctly
+- [ ] `enrichGO()` returns non-empty results (`nrow(ego) > 0`)
+- [ ] GO terms sorted by GeneRatio in descending order (most meaningful terms on top)
+- [ ] `go_{ont}_enrichment_results.csv` contains columns: ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue, geneID, Count
+- [ ] `go_{ont}_enrichment_significant.csv` contains only rows with `p.adjust < qvalue_cutoff`
+- [ ] Dotplot: Y axis = GO terms, X axis = GeneRatio, dot color = p.adjust, size = Count
+- [ ] Barplot: Y axis = GO terms, X axis = Count, bar color = p.adjust
+- [ ] Cnetplot: nodes include both genes and GO terms, edges represent membership (when condition met)
+- [ ] Emapplot: shows the semantic similarity network among terms (when condition met)
+- [ ] All figures exported in PDF + TIFF dual formats, TIFF at 300 DPI
+- [ ] Figure height adapts to term count (~0.25 cm/term)
+- [ ] `ont = "ALL"` produces one independent file set for each of BP/CC/MF

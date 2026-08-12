@@ -4,7 +4,7 @@ description: >
   Use when generating publication-ready data visualizations with R ggplot2.
   Supports dynamic plot generation for any chart type and pre-built specialized plots.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -18,9 +18,11 @@ metadata:
 
 This skill generates publication-ready figures using R ggplot2. Load this skill when you need to visualize any type of data plot in R. For specialized plot types (heatmap, volcano), you can optionally load the corresponding sub-skill directly, or let this skill handle it generically.
 
-> **Python 替代方案**：同一图表类型亦可用 Python 生态实现——统计图表（火山图、小提琴图、热图）见
-> [`scientific/seaborn`](../seaborn/SKILL.md)，深度定制绘图（Manhattan、基因组轨道、多面板）见
-> [`scientific/matplotlib`](../matplotlib/SKILL.md)。两个语言栈互为替代方案，按用户环境/语言偏好选择。
+> **Python alternative**: the same chart types can also be produced in the Python
+> ecosystem — statistical plots (volcano, violin, heatmap) via
+> [`scientific/seaborn`](../seaborn/SKILL.md), deep-customization plots (Manhattan,
+> genome browser tracks, multi-panel) via [`scientific/matplotlib`](../matplotlib/SKILL.md).
+> The two language stacks are interchangeable alternatives; choose by user environment/language preference.
 
 ## Quick Start
 

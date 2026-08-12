@@ -6,7 +6,7 @@ description: >
   GridSpec, and geographic sampling maps. Provides fine-grained control over every
   figure element for aquatic biology research.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -18,30 +18,31 @@ metadata:
 
 ## Overview
 
-Matplotlib 是 Python 最基础且最灵活的绑图库，提供对图形每一个元素的精确控制。
-在水生生物基因组学中，适用于绘制 Manhattan plot（GWAS 关联信号）、基因组浏览器风格
-轨道图、多面板出版级拼图（GridSpec）、采样地点地理分布图（配合 cartopy），
-以及物种丰度分布等自定义可视化。
+Matplotlib is the most fundamental and flexible plotting library in Python, offering
+precise control over every figure element. In aquatic biology genomics it is used for
+Manhattan plots (GWAS association signals), genome browser-style track plots,
+publication-grade multi-panel figures (GridSpec), geographic sampling maps (with
+cartopy), and custom visualizations such as species abundance distributions.
 
-核心优势：
-- 完全控制每个图形元素（位置、颜色、字体、标注）
-- GridSpec 实现复杂多面板布局
-- 支持 PDF/SVG 矢量输出，字体嵌入
-- 与 cartopy 集成绘制地理空间图
+Core strengths:
+- Full control over every figure element (position, color, font, annotation)
+- GridSpec for complex multi-panel layouts
+- PDF/SVG vector output with font embedding
+- Cartopy integration for geospatial plots
 
 ## When to Use
 
-- 绘制 Manhattan plot（染色体 × -log10(p) 关联信号图）。
-- 绘制基因组浏览器风格的多轨道图（多 subplot 共享 X 轴）。
-- 需要 GridSpec 进行复杂多面板排版（如 2×3 + 共享 colorbar）。
-- 需要在图上添加自定义标注（箭头、文本框、FancyArrowPatch）。
-- 绘制采样地点地图（配合 cartopy）。
-- 绘制深度剖面图或物种丰度分布图。
+- Plotting Manhattan plots (chromosome × -log10(p) association signals).
+- Plotting genome browser-style multi-track figures (multiple subplots sharing an X axis).
+- Building complex multi-panel layouts with GridSpec (e.g., 2×3 + shared colorbar).
+- Adding custom annotations to figures (arrows, text boxes, FancyArrowPatch).
+- Plotting sampling-location maps (with cartopy).
+- Plotting depth profiles or species abundance distributions.
 
-**不适用于：**
-- 统计聚合类图表（violin、box、pair plot）— 使用 seaborn 更简洁。
-- 聚类热图 — 使用 seaborn clustermap。
-- 交互式可视化 — 使用 plotly 或 bokeh。
+**Not suitable for:**
+- Statistical aggregation plots (violin, box, pair plot) — seaborn is more concise.
+- Clustered heatmaps — use seaborn clustermap.
+- Interactive visualization — use plotly or bokeh.
 
 ## Installation
 
@@ -49,7 +50,7 @@ Matplotlib 是 Python 最基础且最灵活的绑图库，提供对图形每一�
 pip install matplotlib
 ```
 
-可选依赖（按需安装）：
+Optional dependencies (install on demand):
 ```bash
 pip install cartopy    # 地理空间绑图
 pip install adjustText # 自动避让文本标注
@@ -57,9 +58,9 @@ pip install adjustText # 自动避让文本标注
 
 ## Workflow
 
-### 1. Manhattan Plot — GWAS 关联信号
+### 1. Manhattan Plot — GWAS association signals
 
-展示全基因组范围内的显著关联位点。
+Display genome-wide significant association loci.
 
 ```python
 import polars as pl
@@ -108,9 +109,9 @@ ax.spines["right"].set_visible(False)
 fig.savefig("manhattan_plot.pdf", bbox_inches="tight")
 ```
 
-### 2. 基因组浏览器风格轨道图
+### 2. Genome browser-style track plot
 
-多 subplot 共享 X 轴，展示不同注释轨道。
+Multiple subplots sharing an X axis to display different annotation tracks.
 
 ```python
 import matplotlib.pyplot as plt
@@ -173,9 +174,9 @@ for a in axes:
 fig.savefig("genome_tracks.pdf", bbox_inches="tight")
 ```
 
-### 3. GridSpec 多面板出版拼图
+### 3. GridSpec multi-panel publication layout
 
-复杂布局：如 2×2 主图 + 底部 colorbar。
+Complex layouts: e.g., a 2×2 main figure plus a bottom colorbar.
 
 ```python
 import matplotlib.pyplot as plt
@@ -210,9 +211,9 @@ fig.colorbar(im, ax=ax4, fraction=0.046, pad=0.04)
 fig.savefig("multipanel_figure.pdf", bbox_inches="tight")
 ```
 
-### 4. 采样地点地图（配合 cartopy）
+### 4. Sampling-location map (with cartopy)
 
-水生生物研究中展示采样站位的地理位置。
+Display the geographic locations of sampling stations in aquatic biology studies.
 
 ```python
 import matplotlib.pyplot as plt
@@ -253,9 +254,9 @@ ax.set_title("Sampling Locations")
 fig.savefig("sampling_map.pdf", bbox_inches="tight")
 ```
 
-### 5. 深度剖面与物种丰度分布
+### 5. Depth profiles and species abundance distributions
 
-水生环境梯度数据的可视化。
+Visualization of aquatic environmental gradient data.
 
 ```python
 import matplotlib.pyplot as plt
@@ -294,7 +295,7 @@ fig.tight_layout()
 fig.savefig("depth_abundance.pdf", bbox_inches="tight")
 ```
 
-### 6. rcParams 与出版级配置
+### 6. rcParams and publication-grade configuration
 
 ```python
 import matplotlib.pyplot as plt
@@ -338,34 +339,41 @@ plt.rcParams.update({
 
 ## Common Pitfalls
 
-1. **PDF 字体未嵌入** — 期刊要求字体可编辑。必须设置 `pdf.fonttype = 42`（TrueType），
-   否则字体被栅格化导致无法在 PDF 编辑器中编辑。
+1. **PDF fonts not embedded** — journals require editable fonts. `pdf.fonttype = 42`
+   (TrueType) must be set, otherwise fonts are rasterized and cannot be edited in a
+   PDF editor.
 
-2. **constrained_layout vs tight_layout** — 两者不能同时使用。推荐 `constrained_layout`，
-   它在创建图形时自动计算布局，而 `tight_layout` 在保存时计算，多面板场景下更可靠。
+2. **constrained_layout vs tight_layout** — the two cannot be used together.
+   `constrained_layout` is recommended: it computes the layout when the figure is
+   created, while `tight_layout` computes it at save time and is less reliable in
+   multi-panel scenarios.
 
-3. **Manhattan plot 性能** — 当 SNP 数量超过 100 万时，`scatter` 会非常慢。
-   使用 `rasterized=True` 将散点栅格化以减小 PDF 文件大小。
+3. **Manhattan plot performance** — `scatter` becomes very slow when SNP counts
+   exceed 1 million. Use `rasterized=True` to rasterize the scatter points and
+   reduce the PDF file size.
 
-4. **共享 X 轴时的刻度** — `sharex=True` 时中间行的 X 轴刻度标签会被自动隐藏。
-   若需要显示，手动调用 `ax.tick_params(labelbottom=True)`。
+4. **Ticks when sharing the X axis** — with `sharex=True`, the X-axis tick labels of
+   intermediate rows are hidden automatically. If they must be shown, call
+   `ax.tick_params(labelbottom=True)` manually.
 
-5. **cartopy 投影变换** — 在 `ax.plot()` 中必须传入 `transform=ccrs.PlateCarree()`
-   指定数据坐标系，否则经纬度坐标不会正确投影到地图上。
+5. **cartopy projection transform** — `transform=ccrs.PlateCarree()` must be passed in
+   `ax.plot()` to specify the data coordinate system, otherwise lon/lat coordinates
+   are not projected correctly onto the map.
 
-6. **annotate 与坐标变换** — `ax.annotate()` 默认使用数据坐标。如果标注文字被裁切，
-   检查 `clip_on=False` 或使用 `fig.canvas.draw()` 后获取实际边界。
+6. **annotate and coordinate transforms** — `ax.annotate()` uses data coordinates by
+   default. If annotation text is clipped, check `clip_on=False` or call
+   `fig.canvas.draw()` first and read the actual bounds.
 
 ---
 
 ## Verification Checklist
 
-- [ ] `pdf.fonttype = 42` 已设置（TrueType 字体嵌入）
-- [ ] 图形使用 `constrained_layout=True` 或 `bbox_inches="tight"` 保存
-- [ ] 多面板图的子图编号（A, B, C）位置一致
-- [ ] Manhattan plot 染色体交替着色，X 轴标注染色体编号
-- [ ] 基因组轨道图共享 X 轴，`sharex=True` 正确传递
-- [ ] 地图投影中所有数据点传入 `transform=ccrs.PlateCarree()`
-- [ ] 输出 PDF 文件大小合理（< 10 MB，若含大量散点需 `rasterized=True`）
-- [ ] 所有坐标轴标签包含单位
-- [ ] 隐藏了顶部和右侧边框（spines）
+- [ ] `pdf.fonttype = 42` set (TrueType font embedding)
+- [ ] Figure saved with `constrained_layout=True` or `bbox_inches="tight"`
+- [ ] Subplot labels (A, B, C) in multi-panel figures are positioned consistently
+- [ ] Manhattan plot uses alternating chromosome colors and chromosome-number X ticks
+- [ ] Genome track plot shares the X axis with `sharex=True` correctly passed
+- [ ] All map data points pass `transform=ccrs.PlateCarree()`
+- [ ] Output PDF size reasonable (< 10 MB; use `rasterized=True` if many scatter points)
+- [ ] All axis labels include units
+- [ ] Top and right spines hidden

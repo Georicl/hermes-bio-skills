@@ -7,7 +7,7 @@ description: >
   using AnnotationForge::makeOrgPackage(). Required prerequisite for r-enrich-go and
   r-enrich-kegg.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,54 +19,61 @@ metadata:
 
 ## Overview
 
-富集分析的前置步骤：提供物种 OrgDb 数据库，供下游 clusterProfiler 的 `enrichGO()` 使用。
+Prerequisite step for enrichment analysis: provide a species OrgDb database for
+downstream `clusterProfiler::enrichGO()` calls.
 
-核心能力：
-- **Mode A — 加载已有 OrgDb**：用户已有 Bioconductor OrgDb 包（如 `org.Hs.eg.db`），直接安装并加载，返回包名字符串。
-- **Mode B — 从注释文件构建**：用户提供本地的 GO 注释文件（gene2go）和 KEGG 通路映射文件（gene2pathway），使用 `AnnotationForge::makeOrgPackage()` 从零构建 OrgDb 包，安装后供下游使用。
+Core capabilities:
+- **Mode A — load an existing OrgDb**: the user already has a Bioconductor OrgDb
+  package (e.g. `org.Hs.eg.db`); install and load it, then return the package name
+  string.
+- **Mode B — build from annotation files**: the user provides local GO annotation
+  (gene2go) and KEGG pathway mapping (gene2pathway) files; build an OrgDb package
+  from scratch with `AnnotationForge::makeOrgPackage()`, install it, and return the
+  package name string.
 
-产物（`orgdb_name` 字符串）被下游 `r-enrich-go` 和 `r-enrich-kegg` 直接消费。
+The artifact (the `orgdb_name` string) is consumed directly by downstream
+`r-enrich-go` and `r-enrich-kegg`.
 
 ## When to Use
 
-- 需要进行 GO/KEGG 富集分析，但缺少物种对应的 OrgDb 包
-- 非模式物种的富集分析，需要从本地注释文件构建 OrgDb
-- Bioconductor 已有 OrgDb 包（如 org.Hs.eg.db, org.Mm.eg.db），需要加载到当前 R 环境
+- GO/KEGG enrichment is needed but no OrgDb package exists for the species
+- Enrichment for non-model species requires building an OrgDb from local annotation files
+- A Bioconductor OrgDb package exists (e.g. org.Hs.eg.db, org.Mm.eg.db) and needs loading
 
-**不适用于：**
-- 仅需基因 ID 转换（使用 `clusterProfiler::bitr()` 配合已有 OrgDb）
-- 直接用 `enricher()` 配合 TERM2GENE 自定义数据（不涉及 OrgDb 构建）
+**Not suitable for:**
+- Gene ID conversion only (use `clusterProfiler::bitr()` with an existing OrgDb)
+- `enricher()` with custom TERM2GENE data directly (no OrgDb construction involved)
 
 ## Input
 
-### 选择模式
+### Mode selection
 
-| 参数 | 说明 |
-|------|------|
-| `mode` | `"load"`（Mode A）或 `"build"`（Mode B） |
+| Parameter | Description |
+|-----------|-------------|
+| `mode` | `"load"` (Mode A) or `"build"` (Mode B) |
 
 ### Mode A — Load Existing OrgDb
 
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `pkg_name` | OrgDb 包名（字符串） | `"org.Hs.eg.db"` |
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `pkg_name` | OrgDb package name (string) | `"org.Hs.eg.db"` |
 
 ### Mode B — Build from Annotation Files
 
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `go_file` | gene2go 注释文件路径，Tab 分隔 | `/path/to/gene2go.txt` |
-| `kegg_file` | （可选）gene2pathway 映射文件路径，Tab 分隔。仅用于构建完整基因集，KEGG 通路数据不会嵌入 OrgDb | `/path/to/gene2pathway.txt` |
-| `tax_id` | NCBI 分类学 ID（整数） | `9606` |
-| `genus` | 属名（首字母大写） | `"Homo"` |
-| `species` | 种名（小写） | `"sapiens"` |
-| `gene_info_file` | （可选）基因信息表，含 GID, SYMBOL, GENENAME | `/path/to/gene_info.txt` |
-| `chromosome_file` | （可选）染色体映射，含 GID, CHROMOSOME | `/path/to/chr.txt` |
-| `output_dir` | 构建的 OrgDb 包生成目录 | `"."` |
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `go_file` | gene2go annotation file path, tab-separated | `/path/to/gene2go.txt` |
+| `kegg_file` | (optional) gene2pathway mapping file path, tab-separated. Used only to build the complete gene set; KEGG pathway data is NOT embedded in the OrgDb | `/path/to/gene2pathway.txt` |
+| `tax_id` | NCBI taxonomy ID (integer) | `9606` |
+| `genus` | Genus name (capitalized) | `"Homo"` |
+| `species` | Species name (lowercase) | `"sapiens"` |
+| `gene_info_file` | (optional) gene info table with GID, SYMBOL, GENENAME | `/path/to/gene_info.txt` |
+| `chromosome_file` | (optional) chromosome mapping with GID, CHROMOSOME | `/path/to/chr.txt` |
+| `output_dir` | Directory for the built OrgDb package | `"."` |
 
-### 注释文件格式说明
+### Annotation file formats
 
-**gene2go（必需，3 列）**：
+**gene2go (required, 3 columns)**:
 ```
 GID	GO	EVIDENCE
 gene_001	GO:0008150	IEA
@@ -74,21 +81,21 @@ gene_001	GO:0003674	ISS
 gene_002	GO:0005575	IEA
 ```
 
-**gene2pathway（可选，2 列，仅用于构建完整基因集，KEGG 通路数据不会嵌入 OrgDb）**：
+**gene2pathway (optional, 2 columns, only used to build the complete gene set; KEGG pathway data is NOT embedded in the OrgDb)**:
 ```
 GID	PATHWAY
 gene_001	path:00010
 gene_002	path:00020
 ```
 
-**gene_info（可选，3 列，未提供时自动从 gene2go/kegg 提取 GID 作为占位符）**：
+**gene_info (optional, 3 columns; if not provided, GIDs are auto-extracted from gene2go/kegg as placeholders)**:
 ```
 GID	SYMBOL	GENENAME
 gene_001	BRCA1	BRCA1 DNA repair associated
 gene_002	TP53	tumor protein p53
 ```
 
-**chromosome（可选，2 列，未提供时填 "Unknown"）**：
+**chromosome (optional, 2 columns; if not provided, filled with "Unknown")**:
 ```
 GID	CHROMOSOME
 gene_001	chr17
@@ -97,40 +104,41 @@ gene_002	chr17
 
 ## Output
 
-| 产物 | 说明 |
-|------|------|
-| `orgdb_name`（字符串） | 已安装的 OrgDb 包名，直接传递给 `enrichGO(OrgDb = orgdb_name)` |
-| Mode B 额外产物 | `{output_dir}/org.{Genus}.{species}.eg.db.tar.gz` — 构建的源码包 |
+| Artifact | Description |
+|----------|-------------|
+| `orgdb_name` (string) | Name of the installed OrgDb package, passed directly to `enrichGO(OrgDb = orgdb_name)` |
+| Mode B extra artifact | `{output_dir}/org.{Genus}.{species}.eg.db.tar.gz` — the built source package |
 
 ## Workflow
 
 ### Mode A — Load Existing OrgDb
 
 ```
-Step 1: BiocManager::install(pkg_name)  — 安装 OrgDb 包（如未安装）
-Step 2: library(pkg_name, character.only = TRUE) — 加载
-Step 3: 验证 — keytypes() / keys() 检查可用基因数
-Step 4: 返回 pkg_name 字符串
+Step 1: BiocManager::install(pkg_name)  — install the OrgDb package if missing
+Step 2: library(pkg_name, character.only = TRUE) — load it
+Step 3: verify — keytypes() / keys() check the available gene count
+Step 4: return the pkg_name string
 ```
 
 ### Mode B — Build from Annotation Files
 
 ```
-Step 1: 读取并验证 gene2go 文件 — 确认 3 列（GID, GO, EVIDENCE）
-Step 2: 读取并验证 gene2pathway 文件 — 确认 2 列（GID, PATHWAY）
-Step 3: 构建 gene_info 数据框 — 提取所有唯一 GID
-         - 如提供了 gene_info_file，读取并验证列名
-         - 未提供则自动用 GID 作为 SYMBOL 和 GENENAME 占位符
-Step 4: 构建 chromosome 数据框
-         - 如提供了 chromosome_file，读取并验证
-         - 未提供则全部填 "Unknown"
-Step 5: AnnotationForge::makeOrgPackage() 构建包
-Step 6: install.packages() 安装构建的 .tar.gz 包
-Step 7: library() 加载 + 验证
-Step 8: 返回 pkg_name 字符串
+Step 1: read and validate gene2go — confirm 3 columns (GID, GO, EVIDENCE)
+Step 2: read and validate gene2pathway — confirm 2 columns (GID, PATHWAY)
+Step 3: build the gene_info data frame — extract all unique GIDs
+         - read gene_info_file and validate columns if provided
+         - otherwise use GID as SYMBOL and GENENAME placeholders
+Step 4: build the chromosome data frame
+         - read chromosome_file and validate if provided
+         - otherwise fill all with "Unknown"
+Step 5: AnnotationForge::makeOrgPackage() builds the package
+Step 6: install.packages() installs the built .tar.gz package
+Step 7: library() loads it + verify
+Step 8: return the pkg_name string
 ```
 
-**自动生成的包名格式**：`org.{genus}.{species}.eg.db`（如 `org.Homo.sapiens.eg.db`）
+**Auto-generated package name format**: `org.{genus}.{species}.eg.db`
+(e.g. `org.Homo.sapiens.eg.db`)
 
 ## One-Shot Recipe
 
@@ -282,19 +290,29 @@ message(sprintf("OrgDb ready: %s", orgdb_name))
 
 ## Common Pitfalls
 
-1. **BiocManager 未安装** → 先用 `install.packages("BiocManager")` 安装，再调用 `BiocManager::install()`。全新 R 环境没有 BiocManager。
-2. **gene2go 格式不匹配** → `makeOrgPackage()` 期望恰好 3 列（GID, GO, EVIDENCE）。多余列或不同分隔符会导致静默失败。用 `stopifnot(ncol(go_data) == 3)` 校验。
-3. **重复的 GID-GO 行** → 完全相同的 (GID, GO, EVIDENCE) 行会引发警告。构建前用 `go_data <- unique(go_data)` 去重。
-4. **包名冲突** → 如果同名包已加载，`install.packages(type = "source")` 可能失败。重启 R 或在安装前用 `detach()` 卸载旧版本。
-5. **KEGG 数据不进入 OrgDb** → `makeOrgPackage()` 不会将 KEGG pathway 数据嵌入 OrgDb。KEGG 文件当前主要用于 `gene_info` 的 GID 去重。KEGG 富集分析使用独立的 organism code 路径。
-6. **R library 路径写权限** → `install.packages()` 写入用户 library 目录。确保有写权限，或指定 `lib = .libPaths()[1]`。
+1. **BiocManager not installed** → install with `install.packages("BiocManager")`
+   first, then call `BiocManager::install()`. Fresh R environments have no
+   BiocManager.
+2. **gene2go format mismatch** → `makeOrgPackage()` expects exactly 3 columns
+   (GID, GO, EVIDENCE). Extra columns or a different separator cause silent
+   failures. Validate with `stopifnot(ncol(go_data) == 3)`.
+3. **Duplicate GID-GO rows** → identical (GID, GO, EVIDENCE) rows raise warnings.
+   Deduplicate with `go_data <- unique(go_data)` before building.
+4. **Package name conflict** → if a package with the same name is already loaded,
+   `install.packages(type = "source")` may fail. Restart R, or detach the old
+   version with `detach()` before installing.
+5. **KEGG data does not enter the OrgDb** → `makeOrgPackage()` does not embed KEGG
+   pathway data into the OrgDb. The KEGG file is mainly used for GID deduplication
+   in gene_info. KEGG enrichment uses the separate organism-code path.
+6. **R library path write permission** → `install.packages()` writes to the user
+   library directory. Ensure write permission, or specify `lib = .libPaths()[1]`.
 
 ## Verification Checklist
 
-- [ ] `library(pkg_name, character.only = TRUE)` 加载无错误
-- [ ] `keytypes(orgdb)` 返回预期的 key type（ENTREZID, SYMBOL, GO 等）
-- [ ] `keys(orgdb, keytype = "ENTREZID")` 返回非零基因数
-- [ ] `select(orgdb, keys = head(keys(orgdb, "ENTREZID")), columns = "GO", keytype = "ENTREZID")` 能返回 GO term
-- [ ] Mode B only: gene_info, go, chromosome 数据框列名正确
-- [ ] Mode B only: `file.exists(pkg_file)` 返回 TRUE
-- [ ] 下游技能（r-enrich-go, r-enrich-kegg）可直接引用 `orgdb_name` 无需重新加载
+- [ ] `library(pkg_name, character.only = TRUE)` loads without errors
+- [ ] `keytypes(orgdb)` returns the expected key types (ENTREZID, SYMBOL, GO, etc.)
+- [ ] `keys(orgdb, keytype = "ENTREZID")` returns a non-zero gene count
+- [ ] `select(orgdb, keys = head(keys(orgdb, "ENTREZID")), columns = "GO", keytype = "ENTREZID")` returns GO terms
+- [ ] Mode B only: gene_info, go, chromosome data frame column names correct
+- [ ] Mode B only: `file.exists(pkg_file)` returns TRUE
+- [ ] Downstream skills (r-enrich-go, r-enrich-kegg) can reference `orgdb_name` directly without reloading
