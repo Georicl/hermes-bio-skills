@@ -5,7 +5,8 @@ description: >
   and pathway enrichment for aquatic biology (fish, crustaceans, mollusks, algae).
   This is a ROUTER/ORCHESTRATOR skill that chains other skills into a reproducible
   pipeline: FastQC + trim → align/quant (STAR/Salmon or nf-core/rnaseq) → counts
-  matrix → DE (pydeseq2) → enrichment (pathway-enrichment) → figures (seaborn/matplotlib).
+  matrix → FPKM + TMM normalization → DE (pydeseq2) → enrichment (pathway-enrichment)
+  → figures (seaborn/matplotlib).
   Supports both model and non-model organisms with de novo assembly options.
 version: 1.0.0
 author: Yang Xiang
@@ -27,7 +28,7 @@ metadata:
 核心编排：
 
 ```
-FastQC/trim → align/quant (STAR/Salmon) → counts matrix → DE (pydeseq2) → enrichment (pathway-enrichment) → figures (seaborn/matplotlib)
+FastQC/trim → align/quant (STAR/Salmon) → counts matrix → FPKM + TMM normalization → DE (pydeseq2) → enrichment (pathway-enrichment) → figures (seaborn/matplotlib)
 ```
 
 两条上游路径：
@@ -58,7 +59,9 @@ flowchart TD
     qc --> trim["Trim: fastp / Trim Galore"]
     trim --> align["Align + quant: STAR and/or Salmon"]
     align --> counts["Gene-level counts matrix"]
-    counts --> de["Differential expression"]
+    counts --> norm["FPKM + TMM normalization"]
+    norm --> de["Differential expression"]
+    norm --> fig
     de --> enrich["Pathway / GSEA enrichment"]
     de --> fig["Figures"]
     enrich --> fig
@@ -91,6 +94,7 @@ flowchart TD
 | 2. Trim | fastp / Trim Galore | Raw FASTQ | Clean FASTQ |
 | 3. Align + Quant | STAR + Salmon (Path A/B) | Clean FASTQ | BAM / SF files |
 | 4. Counts Matrix | `build_counts_matrix.py` bridge | STAR/Salmon output | pydeseq2-ready CSV |
+| 4.5 Expression Matrix | FPKM + TMM normalization | Counts matrix | FPKM / TMM-normalized FPKM matrices |
 | 5. DE | `pydeseq2` skill | Counts matrix | DE results table |
 | 6. Enrichment | `pathway-enrichment` skill | DE gene list | GO/KEGG/GSEA results |
 | 7. Figures | `seaborn` / `matplotlib` | All upstream tables | Publication-ready figures |
@@ -225,7 +229,7 @@ def import_nfcore_salmon(results_dir: str) -> pl.DataFrame:
         # 提取 transcript ID 和 estimated counts
         # 注意：Salmon Name 列是 transcript ID，需 tx2gene 文件聚合到 gene 级别
         counts_df = df.select(
-            pl.col("Name").alias("transcript_id"),
+            pl.col("Name").alias("gene_id"),
             pl.col("NumReads").cast(pl.Int64).alias(sample_name),
         )
         all_counts.append(counts_df)
@@ -352,7 +356,7 @@ def read_salmon_counts(salmon_dir: str) -> pl.DataFrame:
         sample_name = f.parent.name
         df = pl.read_csv(f, separator="\t")
         counts = df.select(
-            pl.col("Name").alias("transcript_id"),
+            pl.col("Name").alias("gene_id"),
             pl.col("NumReads").cast(pl.Int64).alias(sample_name),
         )
         all_samples.append(counts)
@@ -423,6 +427,101 @@ python scripts/build_counts_matrix.py \
   --output counts_matrix.csv \
   --min-count 10 --min-samples 3
 ```
+
+### Step 4.5: 表达矩阵构建（FPKM → TMM 标准化）
+
+`build_counts_matrix.py` 产出的 raw counts 矩阵有两类下游消费：
+
+- **DEA（pydeseq2）**：直接使用整数 raw counts（见 Step 5）；
+- **表达水平分析（热图、ssGSEA 等）**：需要先转换为 **FPKM**，再做 **TMM 标准化**。
+
+定量流程为：**counts → FPKM → TMM 标准化**（FPKM 是表达量定量的标准产出单位，
+同时按基因长度和测序深度归一化；TMM 在此基础上校正文库组成偏差）。
+
+#### 1. FPKM 计算
+
+```
+FPKM = counts × 10^9 / (gene_length × total_mapped_reads)
+```
+
+基因长度来源：
+- featureCounts：输出文件的 `Length` 列（对应 gene_id）；
+- STAR `ReadsPerGene.out.tab`：无长度列，需从 GTF 计算（合并外显子长度）；
+- Salmon：`quant.sf` 的 `Length` 列，聚合到基因级时取最长转录本（或加权平均）。
+
+```python
+import polars as pl
+
+# counts 矩阵 + 基因长度表（来自 featureCounts Length 列或 GTF）
+counts = pl.read_csv("counts_matrix.csv")
+gene_length = pl.read_csv("gene_lengths.tsv", separator="\t")  # gene_id, length
+
+counts = counts.join(gene_length, on="gene_id")
+count_cols = [c for c in counts.columns if c not in ("gene_id", "length")]
+
+# 每样本总比对 reads（测序深度）—— FPKM 分母
+# 首选：从 samtools flagstat 统计的真实总比对 reads（推荐，准确）
+#   samtools flagstat sample.sorted.bam → "N + M mapped" → 写为 total_reads.tsv（sample_name\ttotal_mapped_reads）
+# 次选：使用过滤前 counts 矩阵的列总和（若矩阵已做低表达过滤，分母会被低估，FPKM 系统性偏高）
+import os
+
+if os.path.exists("total_reads.tsv"):
+    tr = pl.read_csv("total_reads.tsv", separator="\t")
+    total_reads = {r["sample_name"]: r["total_mapped_reads"] for r in tr.iter_rows(named=True)}
+    total_reads = {c: total_reads.get(c, counts[c].sum()) for c in count_cols}
+else:
+    # 近似值：仅当 counts 矩阵未过滤或过滤极轻时使用；
+    # 若已用 --min-count 10 --min-samples 3 过滤，请改用 flagstat 路径
+    total_reads = {c: counts[c].sum() for c in count_cols}
+
+# FPKM = counts × 1e9 / (length × total_mapped_reads)
+fpkm = counts.with_columns([
+    (pl.col(c) * 1e9 / (pl.col("length") * total_reads[c])).alias(c)
+    for c in count_cols
+]).select(["gene_id"] + count_cols)
+
+fpkm.write_csv("expression_fpkm_matrix.csv")
+```
+
+#### 2. TMM 标准化（基于 FPKM）
+
+TMM（Trimmed Mean of M-values）通过计算样本间归一化因子校正文库组成偏差，
+**标准化基于 FPKM 矩阵**。同一基因的 FPKM 与 counts 仅差常数因子
+`1e9/(length × library_size)`，TMM 的 M 值 = log2(x1/x2) 中该常数项相互抵消，
+因此基于 FPKM 计算的 TMM 因子与基于 counts 的标准做法数学等价。
+
+```r
+# R 实现（推荐，使用 edgeR）
+library(edgeR)
+
+# 读取 FPKM 矩阵（行 = 基因，列 = 样本）
+fpkm <- read.csv("expression_fpkm_matrix.csv", row.names = 1, check.names = FALSE)
+
+# TMM 归一化因子 —— 基于 FPKM 计算（长度项在 M 值中抵消，与 counts 等价）
+d <- DGEList(counts = fpkm)
+d <- calcNormFactors(d, method = "TMM")
+norm_factors <- d$samples$norm.factors
+
+# 对 FPKM 矩阵应用 TMM 因子，得到 TMM 归一化 FPKM 表达矩阵
+tmm_fpkm <- sweep(fpkm, 2, norm_factors, "/")
+
+write.csv(tmm_fpkm, "expression_tmm_fpkm_matrix.csv")
+```
+
+> Python 环境推荐使用 **rpy2 桥接 edgeR**（与上述 R 实现等价）：
+> `pip install rpy2` 后调用 R 脚本；`tmm` 包（`pip install tmm`）为可选方案，
+> 使用前请先验证其在目标环境可安装且 API 可用，不保证与 edgeR 完全一致。
+
+#### 3. 输出
+
+| 文件 | 说明 | 下游消费 |
+|------|------|---------|
+| `expression_fpkm_matrix.csv` | FPKM 表达矩阵（长度 + 深度归一化） | 表达水平比较 |
+| `expression_tmm_fpkm_matrix.csv` | TMM 归一化 FPKM | 热图 Scenario A（表达量热图）、ssGSEA、跨样本表达比较 |
+
+> **注意**：DEA（pydeseq2）必须使用整数 raw counts（`counts_matrix.csv`），
+> **不能**使用 FPKM/TMM 矩阵（连续值不符合 PyDESeq2 输入要求）。
+> FPKM/TMM 矩阵仅用于表达水平展示与可视化。
 
 ### Step 5-7: Downstream Analysis
 
@@ -542,6 +641,13 @@ interproscan.sh -i trinity_out/Trinity.fasta.transdecoder_dir/longest_orfs.pep \
 - [ ] 无全零列（样本级问题）
 - [ ] 低表达基因已过滤
 - [ ] gene_id 格式统一（无混合版本后缀）
+
+### 表达矩阵（FPKM + TMM）后
+
+- [ ] FPKM 矩阵已生成（使用基因长度归一化）
+- [ ] TMM 归一化因子在合理范围（0.5-2.0 为佳）
+- [ ] `expression_tmm_fpkm_matrix.csv` 已产出，供热图/ssGSEA 使用
+- [ ] raw counts 矩阵保留（pydeseq2 DEA 必须使用整数 counts）
 
 ### DE + Enrichment 后
 

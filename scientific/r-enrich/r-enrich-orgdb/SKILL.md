@@ -12,7 +12,7 @@ license: MIT
 metadata:
   hermes:
     tags: [orgdb, annotationforge, annotationdbi, go, kegg, enrichment, r]
-    related_skills: [r-enrich-go, r-enrich-kegg]
+    related_skills: [r-enrich-go, r-enrich-kegg, pathway-enrichment]
 ---
 
 # r-enrich/r-enrich-orgdb — Build or Load OrgDb Database

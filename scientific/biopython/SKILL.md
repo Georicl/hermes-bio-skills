@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [biopython, sequence, fasta, genbank, ncbi, blast, aquatic-genomics]
-    related_skills: [pysam, phylogenetics, bulk-rnaseq, scikit-bio, comparative-genomics, metagenomics, busco-assessment, sequence-alignment]
+    related_skills: [pysam, phylogenetics, bulk-rnaseq, scikit-bio, comparative-genomics, metagenomics, busco-assessment, sequence-alignment, mitogenome-assembly]
 ---
 
 # BioPython: 生物序列数据处理与同源搜索

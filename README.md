@@ -6,82 +6,68 @@
 
 ## 特性
 
-- **全流程覆盖**：QC → 比对 → 定量 → 差异分析 → 富集 → 可视化，DNA-seq / RNA-seq / 群体基因组 / 宏基因组 / 比较基因组学一应俱全
-- **即插即用的 Pipeline 编排**：Router 型技能（如 `rna-seq-pipeline`、`population-genomics-pipeline`）自动串联子技能，支持断点续跑
-- **`sample_info.csv` 数据总线**：各步骤通过共享 CSV 传递样本状态与产物路径，天然支持多样本批量处理与状态追踪
+- **三层架构**：技能按「软件层 / 编排层 / 流程层」排布——软件层封装单一工具/库能力，编排层组合软件层完成分析环节，流程层串联编排层实现端到端业务分析
+- **全流程覆盖**：RNA-seq / DNA-seq / 群体基因组 / 宏基因组 / 比较基因组学一应俱全
+- **即插即用的 Pipeline 编排**：Router 型技能（如 `bulk-rnaseq`、`population-genomics-pipeline`）自动串联子技能，支持断点续跑
 - **长任务执行协议（Execution Protocol）**：长时运行工具（>5 min）内置"后台启动 → 轮询 → 产物验证 → 结构化汇报"四阶段规范，避免 Agent 静默等待
-- **发表级绘图**：R ggplot2 与 Python matplotlib/seaborn 双栈，预置火山图、热图、群体结构图等专用子技能
-- **非模式生物友好**：自建 OrgDb、eggNOG-mapper 代理映射、基因型似然（genotype likelihood）低覆盖分析等模式随处可用
+- **双语言发表级绘图**：R ggplot2（`r-ggplot2`）与 Python matplotlib/seaborn 互为替代方案，预置火山图、热图、群体结构图等专用子技能
+- **非模式生物友好**：自建 OrgDb/GMT、eggNOG-mapper 代理映射、基因型似然（genotype likelihood）低覆盖分析等模式随处可用
+- **技能独立运行**：无共享数据总线依赖，各技能通过显式参数传递输入输出
 
 ## 技能目录
 
-共 **42 个技能**，分为 6 大类。
+共 **37 个技能**。`scientific/` 为唯一核心分析目录（三层架构），`feishu/` 为独立工具集成。
 
-### dna-seq — DNA 测序分析
-
-| 技能 | 说明 |
-|------|------|
-| [`dna-seq`](dna-seq/SKILL.md) | 路由技能：FASTQ → BAM → VCF 两步工作流入口 |
-| [`dna-seq-align`](dna-seq/dna-seq-align/SKILL.md) | FastP 质控 + BWA-MEM2 比对，输出 sorted BAM |
-| [`dna-seq-vc`](dna-seq/dna-seq-vc/SKILL.md) | MarkDuplicates + BQSR + GATK HaplotypeCaller / DeepVariant，输出 VCF/GVCF |
-| [`dna-seq-cq`](dna-seq/dna-seq-cq/SKILL.md) | CQ（Chromosome Quotient）性别特异区分析，含交互式可视化报告 |
-
-### rna-seq — RNA 测序分析
+### 软件层（Software）— 封装单一工具/库能力
 
 | 技能 | 说明 |
 |------|------|
-| [`rna-seq-qc`](rna-seq/rna-seq-qc/SKILL.md) | fastp 质控过滤，输出 clean FASTQ |
-| [`rna-seq-align`](rna-seq/rna-seq-align/SKILL.md) | HISAT2（默认）/ STAR 比对，输出 sorted BAM |
-| [`rna-seq-normalize`](rna-seq/rna-seq-normalize/SKILL.md) | featureCounts 定量 + edgeR TMM 标准化 |
-| [`rna-seq-dea`](rna-seq/rna-seq-dea/SKILL.md) | PyDESeq2 差异表达分析，支持动态分组与多线程 |
-| [`rna-seq-pipeline`](rna-seq/rna-seq-pipeline/SKILL.md) | 编排技能：align → normalize → dea 三步串联，断点续跑友好 |
-
-### r-enrich — R 富集分析（clusterProfiler）
-
-| 技能 | 说明 |
-|------|------|
-| [`r-enrich-orgdb`](r-enrich/r-enrich-orgdb/SKILL.md) | 构建/加载物种 OrgDb（Bioconductor 现成包或 AnnotationForge 自建），前置依赖 |
-| [`r-enrich-go`](r-enrich/r-enrich-go/SKILL.md) | GO 富集（BP/CC/MF），dotplot / barplot / cnetplot / emapplot |
-| [`r-enrich-kegg`](r-enrich/r-enrich-kegg/SKILL.md) | KEGG 富集，支持模式生物（enrichKEGG）与非模式生物（enricher + 本地 TERM2GENE）双模式 |
-
-### r-ggplot2 — R 可视化
-
-| 技能 | 说明 |
-|------|------|
-| [`r-ggplot2`](r-ggplot2/SKILL.md) | 路由技能：任意图表类型的动态生成入口，附 [ggplot2 命令参考](r-ggplot2/references/ggplot2-commands.md) |
-| [`heatmap`](r-ggplot2/heatmap/SKILL.md) | 基因表达热图（Z-score、聚类、注释条） |
-| [`volcano`](r-ggplot2/volcano/SKILL.md) | 差异表达火山图 |
-| [`bar`](r-ggplot2/bar/SKILL.md) | 分组柱状图（误差线 + 显著性标注） |
-| [`violin`](r-ggplot2/violin/SKILL.md) | 小提琴图（抖动点 + 显著性标注） |
-| [`pop-structure`](r-ggplot2/pop-structure/SKILL.md) | ADMIXTURE 群体结构堆叠条形图（多群体 × 多 K 一次成图） |
-
-### scientific — 通用科研技能（基因组学 / 生态学 / 机器学习）
-
-| 技能 | 说明 |
-|------|------|
-| [`bulk-rnaseq`](scientific/bulk-rnaseq/SKILL.md) | 编排技能：bulk RNA-seq 从 FASTQ 到差异表达与通路富集全链路 |
-| [`population-genomics-pipeline`](scientific/population-genomics-pipeline/SKILL.md) | 编排技能：变异检测 → 过滤 → 群体结构 → 多样性 → 分化 → 选择信号 |
-| [`variant-calling`](scientific/variant-calling/SKILL.md) | GATK4 / bcftools / FreeBayes / DeepVariant 变异检测与 VCF 过滤 |
-| [`population-genetics`](scientific/population-genetics/SKILL.md) | 群体结构（PCA/ADMIXTURE）、多样性（π/He）、Fst、选择信号（XP-CLR/iHS/PBS） |
-| [`transcriptome-assembly`](scientific/transcriptome-assembly/SKILL.md) | Trinity / rnaSPAdes 无参转录组组装 + CD-HIT-EST + TransDecoder + BUSCO |
-| [`functional-annotation`](scientific/functional-annotation/SKILL.md) | InterProScan / eggNOG-mapper / Trinotate 功能注释 |
-| [`pathway-enrichment`](scientific/pathway-enrichment/SKILL.md) | ORA / GSEA / ssGSEA（gseapy、g:Profiler），非模式生物基因 ID 映射方案 |
-| [`phylogenetics`](scientific/phylogenetics/SKILL.md) | MAFFT 比对 + ModelFinder + IQ-TREE/RAxML/MrBayes 建树 |
-| [`sequence-alignment`](scientific/sequence-alignment/SKILL.md) | 多序列比对（MAFFT/MUSCLE/Clustal Omega）与修剪（trimAl/Gblocks） |
-| [`etetoolkit`](scientific/etetoolkit/SKILL.md) | ETE Toolkit 进化树可视化与注释（100+ taxa 发表级渲染） |
-| [`comparative-genomics`](scientific/comparative-genomics/SKILL.md) | OrthoFinder + CAFE + MCScanX/JCVI 共线性 + Ks 全基因组复制分析 |
-| [`busco-assessment`](scientific/busco-assessment/SKILL.md) | BUSCO v5 基因组/转录组/蛋白集完整性评估 |
-| [`metagenomics`](scientific/metagenomics/SKILL.md) | DADA2 / Kraken2 / QIIME2 / HUMAnN3，扩增子与宏基因组、eDNA 分析 |
-| [`pydeseq2`](scientific/pydeseq2/SKILL.md) | PyDESeq2 差异表达（复杂实验设计、批次效应） |
+| [`matplotlib`](scientific/matplotlib/SKILL.md) | Manhattan 图、基因组浏览器轨道、GridSpec 多面板等深度定制绘图 |
+| [`seaborn`](scientific/seaborn/SKILL.md) | 统计可视化：火山图、聚类热图、小提琴图等 |
 | [`biopython`](scientific/biopython/SKILL.md) | BioPython 序列处理、Entrez 查询、BLAST 同源搜索 |
 | [`pysam`](scientific/pysam/SKILL.md) | pysam 操作 BAM/CRAM/VCF（覆盖度、pileup、区域提取） |
 | [`polars`](scientific/polars/SKILL.md) | Polars 大规模组学数据表处理（替代 pandas） |
-| [`scikit-bio`](scientific/scikit-bio/SKILL.md) | α/β 多样性、PCoA/NMDS、PERMANOVA 等生态统计 |
 | [`scikit-learn`](scientific/scikit-learn/SKILL.md) | 组学数据机器学习：分类、聚类、降维、特征选择 |
-| [`matplotlib`](scientific/matplotlib/SKILL.md) | Manhattan 图、基因组浏览器轨道、GridSpec 多面板等深度定制绘图 |
-| [`seaborn`](scientific/seaborn/SKILL.md) | 统计可视化：火山图、聚类热图、小提琴图等 |
+| [`scikit-bio`](scientific/scikit-bio/SKILL.md) | α/β 多样性、PCoA/NMDS、PERMANOVA 等生态统计 |
+| [`etetoolkit`](scientific/etetoolkit/SKILL.md) | ETE Toolkit 进化树可视化与注释（100+ taxa 发表级渲染） |
+| [`pydeseq2`](scientific/pydeseq2/SKILL.md) | PyDESeq2 差异表达（复杂实验设计、批次效应） |
+| [`busco-assessment`](scientific/busco-assessment/SKILL.md) | BUSCO v5 基因组/转录组/蛋白集完整性评估 |
+| [`sequence-alignment`](scientific/sequence-alignment/SKILL.md) | 多序列比对（MAFFT/MUSCLE/Clustal Omega）与修剪（trimAl/Gblocks） |
+| [`r-ggplot2`](scientific/r-ggplot2/SKILL.md) | R 可视化路由，附 [ggplot2 命令参考](scientific/r-ggplot2/references/ggplot2-commands.md) |
+| [`r-ggplot2/heatmap`](scientific/r-ggplot2/heatmap/SKILL.md) | 基因表达热图（表达量/表达模式两场景，ComplexHeatmap） |
+| [`r-ggplot2/volcano`](scientific/r-ggplot2/volcano/SKILL.md) | 差异表达火山图 |
+| [`r-ggplot2/bar`](scientific/r-ggplot2/bar/SKILL.md) | 分组柱状图（误差线 + 显著性标注） |
+| [`r-ggplot2/violin`](scientific/r-ggplot2/violin/SKILL.md) | 小提琴图（抖动点 + 显著性标注） |
+| [`r-ggplot2/pop-structure`](scientific/r-ggplot2/pop-structure/SKILL.md) | ADMIXTURE 群体结构堆叠条形图（多群体 × 多 K 一次成图） |
+| [`r-enrich-orgdb`](scientific/r-enrich/r-enrich-orgdb/SKILL.md) | 构建/加载物种 OrgDb（Bioconductor 现成包或 AnnotationForge 自建） |
+| [`r-enrich-go`](scientific/r-enrich/r-enrich-go/SKILL.md) | GO 富集（BP/CC/MF），dotplot / barplot / cnetplot / emapplot |
+| [`r-enrich-kegg`](scientific/r-enrich/r-enrich-kegg/SKILL.md) | KEGG 富集，支持模式生物（enrichKEGG）与非模式生物（enricher + 本地 TERM2GENE）双模式 |
+| [`reads-alignment`](scientific/reads-alignment/SKILL.md) | BWA-MEM2 比对：DNA FASTQ → 坐标排序 BAM（含索引与比对率 QC） |
+| [`variant-annotation`](scientific/variant-annotation/SKILL.md) | SnpEff 变异功能注释（模式/非模式物种数据库，受影响基因提取） |
 
-### feishu — 飞书 OpenAPI 集成
+### 编排层（Orchestration）— 组合软件层技能，完成分析环节
+
+| 技能 | 说明 |
+|------|------|
+| [`variant-calling`](scientific/variant-calling/SKILL.md) | GATK4 / bcftools / FreeBayes / DeepVariant 变异检测与 VCF 过滤 |
+| [`population-genetics`](scientific/population-genetics/SKILL.md) | 群体结构（PCA/ADMIXTURE）、多样性（π/He）、Fst、选择信号（XP-CLR/iHS/PBS） |
+| [`pathway-enrichment`](scientific/pathway-enrichment/SKILL.md) | ORA / GSEA / ssGSEA（gseapy、g:Profiler），本地富集为默认路径，非模式生物 ID 映射 |
+| [`phylogenetics`](scientific/phylogenetics/SKILL.md) | MAFFT 比对 + ModelFinder + IQ-TREE/RAxML/MrBayes 建树 |
+| [`functional-annotation`](scientific/functional-annotation/SKILL.md) | InterProScan / eggNOG-mapper / Trinotate 功能注释 |
+| [`comparative-genomics`](scientific/comparative-genomics/SKILL.md) | OrthoFinder + CAFE + MCScanX/JCVI 共线性 + Ks 全基因组复制分析 |
+| [`transcriptome-assembly`](scientific/transcriptome-assembly/SKILL.md) | Trinity / rnaSPAdes 无参转录组组装 + CD-HIT-EST + TransDecoder + BUSCO |
+| [`dna-seq-cq`](scientific/dna-seq-cq/SKILL.md) | CQ（Chromosome Quotient）性别特异区分析，独立编排模块 |
+| [`mitogenome-assembly`](scientific/mitogenome-assembly/SKILL.md) | GetOrganelle 线粒体基因组组装（环化验证 + 覆盖度 QC + MITOS2 注释） |
+
+### 流程层（Pipeline）— 端到端业务分析流程
+
+| 技能 | 说明 |
+|------|------|
+| [`bulk-rnaseq`](scientific/bulk-rnaseq/SKILL.md) | 端到端：FASTQ → QC → 比对/定量（STAR/Salmon）→ counts → FPKM + TMM → DE（pydeseq2）→ 富集 → 绘图 |
+| [`population-genomics-pipeline`](scientific/population-genomics-pipeline/SKILL.md) | 端到端：变异检测 → 过滤 → 群体结构 → 多样性 → 分化 → 选择信号 |
+| [`metagenomics`](scientific/metagenomics/SKILL.md) | DADA2 / Kraken2 / QIIME2 / HUMAnN3，扩增子与宏基因组、eDNA 分析 |
+
+### feishu — 飞书 OpenAPI 集成（独立工具集成）
 
 | 技能 | 说明 |
 |------|------|
@@ -93,26 +79,24 @@
 
 ```
 hermes-bio-skills/
-├── SKILL_structure.md          # 技能编写规范与模板（新增技能必读）
-├── dna-seq/                    # DNA-seq 分析技能族
-│   ├── SKILL.md                # 路由技能
-│   └── <sub-skill>/SKILL.md
-├── rna-seq/                    # RNA-seq 分析技能族（含族内编写规范）
-├── r-enrich/                   # R clusterProfiler 富集分析
-├── r-ggplot2/                  # R ggplot2 可视化（含 references/ 命令速查）
-├── scientific/                 # 通用科研技能（每个技能独立目录）
-├── feishu/                     # 飞书 OpenAPI 技能
-└── docs/                       # 预留文档目录
+├── scientific/                 # 唯一核心分析技能库（三层架构）
+│   ├── 软件层/                 # 封装单一工具/库（matplotlib、seaborn、pydeseq2、
+│   │                           #  r-ggplot2/、r-enrich/、biopython、pysam 等）
+│   ├── 编排层/                 # 组合软件层完成分析环节（variant-calling、
+│   │                           #  population-genetics、pathway-enrichment、dna-seq-cq 等）
+│   └── 流程层/                 # 端到端流程（bulk-rnaseq、population-genomics-pipeline、metagenomics）
+└── feishu/                     # 飞书 OpenAPI 集成（独立）
 ```
 
 ## 核心机制
 
-### 1. `sample_info.csv` 数据总线
+### 1. 三层架构与调用规则
 
-多样本流程中，各技能通过位于 `output_dir/` 的 `sample_info.csv` 传递状态：
+- **软件层**：封装单一工具/库能力，自身不编排完整分析流程
+- **编排层**：组合多个软件层技能，完成某一具体分析环节或子任务
+- **流程层**：端到端业务分析流程，内部调用编排层与软件层技能
 
-- 每个技能完成后追加自己的产物路径列（如 `bam_data`、`vcf_data`）与状态列（如 `align_status`、`vc_status`）
-- 下游技能读取该文件获取输入路径，实现断点续跑与批量调度
+**调用规则**：编排层/流程层技能必须通过调用软件层子技能实现功能，不各自独立重复实现同一能力。
 
 ### 2. Execution Protocol（长时运行执行协议）
 
@@ -127,7 +111,7 @@ Pipeline 编排模式下中间步骤静默验证、自动续跑，仅在终态�
 
 ### 3. Router / Orchestrator 技能
 
-`dna-seq`、`rna-seq-pipeline`、`bulk-rnaseq`、`population-genomics-pipeline`、`r-ggplot2` 等路由技能负责决策与串联，具体执行委托给子技能。
+`bulk-rnaseq`、`population-genomics-pipeline`（流程层）、`variant-calling`、`population-genetics`、`pathway-enrichment`（编排层）、`r-ggplot2`（软件层路由）等技能负责决策与串联，具体执行委托给子技能。
 
 ## 技能格式约定
 
@@ -150,7 +134,7 @@ metadata:
 
 正文章节：`Overview` → `When to Use` → `Input` → `Output` → `One-Shot Recipe` → `Common Pitfalls` → `Verification Checklist` →（长任务附 `Execution Protocol`）。
 
-完整规范与模板见 [`SKILL_structure.md`](SKILL_structure.md)；RNA-seq 族专用规范见 [`rna-seq/SKILL_structure.md`](rna-seq/SKILL_structure.md)。
+本 README 即技能库的唯一格式约定来源：Frontmatter 字段、章节序列、Execution Protocol 与三层架构调用规则均以本文为准。
 
 ## 安装与使用
 
@@ -163,18 +147,20 @@ git clone https://github.com/Georicl/hermes-bio-skills.git
 在 Hermes Agent 会话中按需加载技能：
 
 ```
-skill_view(name="rna-seq-pipeline")
-skill_view(name="r-ggplot2/volcano")
+skill_view(name="scientific/bulk-rnaseq")
+skill_view(name="scientific/r-ggplot2/volcano")
+skill_view(name="scientific/r-enrich/r-enrich-go")
 ```
 
-> 各技能依赖的生信工具（BWA-MEM2、GATK、HISAT2、fastp、Trinity、IQ-TREE 等）需在运行环境中预先安装；具体版本与安装命令见各 SKILL.md 的 One-Shot Recipe。
+> 各技能依赖的生信工具（STAR、BWA-MEM2、GATK、fastp、Trinity、IQ-TREE 等）需在运行环境中预先安装；具体版本与安装命令见各 SKILL.md 的 One-Shot Recipe。
 
 ## 贡献
 
-1. 阅读 [`SKILL_structure.md`](SKILL_structure.md) 了解 Frontmatter 与章节规范
-2. 参考同 category 下 2–3 个已有技能（peer skill）保持风格一致
-3. 长时运行工具必须补充完整的四阶段 Execution Protocol
-4. 提交前确认：frontmatter 字段完整、description 以 "Use when" 开头、文件 ≤ 100,000 字符
+1. 阅读 README.md 的「技能格式约定」与「核心机制」了解 Frontmatter、章节与 Execution Protocol 规范
+2. 确认新技能在「软件层 / 编排层 / 流程层」中的归属，编排层/流程层不得重复实现软件层能力
+3. 参考同层级下 2–3 个已有技能（peer skill）保持风格一致
+4. 长时运行工具必须补充完整的四阶段 Execution Protocol
+5. 提交前确认：frontmatter 字段完整、description 以 "Use when" 开头、文件 ≤ 100,000 字符
 
 ## License
 

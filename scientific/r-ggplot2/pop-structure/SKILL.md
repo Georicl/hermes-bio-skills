@@ -13,7 +13,7 @@ category: data-viz
 metadata:
   hermes:
     tags: [population-structure, stacked-bar, ggplot2, r]
-    related_skills: [r-ggplot2]
+    related_skills: [r-ggplot2, population-genetics, population-genomics-pipeline]
 ---
 
 # r-ggplot2/pop-structure — Population Structure Stacked Bar Plot

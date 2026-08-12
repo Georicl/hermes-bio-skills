@@ -91,8 +91,8 @@ if counts_df.values.dtype.kind == 'f':
             "如果输入是 TPM/FPKM/RPKM，请返回上游步骤获取原始 counts。"
         )
 
-# ── 读取样本元数据 ──
-metadata = pd.read_csv("sample_info.csv", index_col="sample_name")
+# ── 读取样本元数据（用户提供的分组信息文件，非数据总线）──
+metadata = pd.read_csv("metadata.csv", index_col="sample_name")
 
 # 确保样本顺序一致
 metadata = metadata.loc[counts_df.columns]

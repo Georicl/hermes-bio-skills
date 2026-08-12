@@ -12,7 +12,7 @@ license: MIT
 metadata:
   hermes:
     tags: [kegg-enrichment, clusterprofiler, pathview, dotplot, barplot, pathway, r, enricher]
-    related_skills: [r-enrich-orgdb, r-enrich-go, r-ggplot2]
+    related_skills: [r-enrich-orgdb, r-enrich-go, r-ggplot2, pathway-enrichment]
 ---
 
 # r-enrich/r-enrich-kegg — KEGG Pathway Enrichment Analysis

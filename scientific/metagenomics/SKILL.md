@@ -98,6 +98,26 @@ mamba install -n metagenomics -y -c conda-forge \
 - QIIME2 必须用独立 conda 环境，不要与其他工具混装
 - Kraken2 分类数据库需单独下载（标准库 ~50 GB，精简库 ~8 GB）
 - MetaPhlAn 首次运行会自动下载标记基因数据库（~2 GB）
+
+### 参考数据库下载
+
+```bash
+# Kraken2 标准库（~50 GB，含细菌/古菌/病毒/人类；精简版用 --download-library 子集）
+kraken2-build --standard --threads 8 --db $HOME/kraken2_db
+
+# 或精简库（~8 GB，仅细菌+古菌+病毒）
+kraken2-build --download-library bacteria --download-library archaea --download-library viral \
+  --db $HOME/kraken2_db_mini
+kraken2-build --build --threads 8 --db $HOME/kraken2_db_mini
+
+# Bracken 数据库（与 Kraken2 库配套，用于丰度校正）
+bracken-build -d $HOME/kraken2_db -t 8 -k 35 -l 150
+
+# MetaPhlAn 标记基因库（首次运行自动下载，也可手动预下载）
+metaphlan --install --index mpa_vOct22_CHOCOPhlAnSGB_202403
+```
+
+> 数据库路径在使用时通过 `--db` 参数指定；同一台服务器只需下载一次，多项目复用。
 - eDNA 分析建议构建本地物种参考数据库以提高分类精度
 
 ## Workflow

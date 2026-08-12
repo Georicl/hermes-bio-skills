@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [variant-calling, gatk, bcftools, freebayes, deepvariant, snp, indel, vcf]
-    related_skills: [pysam, population-genetics, polars, population-genomics-pipeline]
+    related_skills: [pysam, population-genetics, polars, population-genomics-pipeline, reads-alignment, variant-annotation]
 ---
 
 # Variant Calling: SNP/INDEL Detection

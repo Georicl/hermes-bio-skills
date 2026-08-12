@@ -14,7 +14,7 @@ license: MIT
 metadata:
   hermes:
     tags: [population-genomics, pipeline, orchestrator, fst, admixture, pca, selection]
-    related_skills: [variant-calling, population-genetics, pysam, polars, seaborn, matplotlib]
+    related_skills: [variant-calling, population-genetics, pysam, polars, seaborn, matplotlib, reads-alignment]
 ---
 
 # Population Genomics Pipeline
@@ -104,7 +104,8 @@ flowchart TD
 ├── fst/
 │   └── pairwise_fst.tsv          ← Step 5: Fst 矩阵
 ├── selection/
-│   └── xpclr_candidates.tsv      ← Step 6: 选择信号
+│   ├── xpclr_results.txt          ← Step 6: XP-CLR 原始结果
+│   └── xpclr_candidates.tsv      ← Step 6: top 1% 候选区域
 └── figures/
     ├── pca_plot.pdf
     ├── admixture_bar.pdf
@@ -132,6 +133,9 @@ mamba activate popgen-pipeline
 #### Step 1. 变异检测
 
 调用 `variant-calling` 技能，产出多样本合并 VCF。
+
+> **BAM 来源**：Path A 的输入 BAM 可由软件层技能 `reads-alignment`（BWA-MEM2）
+> 对 clean FASTQ 比对产出；已有 BAM 时可直接从本步开始。
 
 ```bash
 # 覆盖度评估（决定走 GATK 还是 ANGSD）
@@ -295,19 +299,21 @@ print(fst_df)
 ```bash
 # XP-CLR（需要两个群体）
 # 仅当群体数 = 2 时执行
+# 注意：XP-CLR 需要 PLINK 格式输入，使用 Step 2 已生成的 vcf/filtered.bed
+# 按群体拆分 FAM 文件
+awk -F'\t' -v p="$(head -1 pop.map | cut -f2)" '$2 == p {print $1}' pop.map > pop1_samples.txt
+awk -F'\t' -v p="$(tail -1 pop.map | cut -f2)" '$2 == p {print $1}' pop.map > pop2_samples.txt
+
 xpclr \
-  --format vcf \
-  --input vcf/filtered.vcf.gz \
-  --pop1 pop1_samples.txt \
-  --pop2 pop2_samples.txt \
-  --out selection/xpclr \
-  --gdistkey genetic_distance \
-  --ld 0.7
+  --xp1 <(awk 'NR==FNR{a[$1];next} {if($2 in a) print}' pop1_samples.txt vcf/filtered.fam | cut -d' ' -f1-2 | tr ' ' '\n') \
+  --xp2 <(awk 'NR==FNR{a[$1];next} {if($2 in a) print}' pop2_samples.txt vcf/filtered.fam | cut -d' ' -f1-2 | tr ' ' '\n') \
+  -w 0.005 100 10000 \
+  -o selection/xpclr_results.txt
 
 # 提取 top 1% 候选区域
 python -c "
 import polars as pl
-df = pl.read_csv('selection/xpclr.xpclr.txt', separator=' ')
+df = pl.read_csv('selection/xpclr_results.txt', separator=' ')
 threshold = df['xpclr'].quantile(0.99)
 candidates = df.filter(pl.col('xpclr') >= threshold)
 candidates.write_csv('selection/xpclr_candidates.tsv', separator='\t')
@@ -343,7 +349,7 @@ fig.savefig("figures/pca_plot.pdf", bbox_inches="tight")
 
 # 7b. ADMIXTURE 条形图（matplotlib，使用 bridge script）
 # python scripts/parse_admixture.py --q-file structure/admixture.K3.Q \
-#   --pop-map pop.map --output structure/admixture_long.tsv
+#   --fam-file vcf/filtered.fam --pop-map pop.map --output structure/admixture_long.tsv
 
 admixture_long = pl.read_csv("structure/admixture_long.tsv", separator="\t")
 fig, ax = plt.subplots(figsize=(12, 4))
@@ -360,7 +366,7 @@ sns.heatmap(fst_pivot.to_pandas(), annot=True, fmt=".3f",
 fig.savefig("figures/fst_heatmap.pdf", bbox_inches="tight")
 
 # 7d. XP-CLR Manhattan 图（matplotlib）
-xpclr = pl.read_csv("selection/xpclr.xpclr.txt", separator=" ")
+xpclr = pl.read_csv("selection/xpclr_results.txt", separator=" ")
 fig, ax = plt.subplots(figsize=(14, 5))
 # 按染色体绘制 -log10(p) 或 xpclr score
 # （具体代码见 matplotlib 技能）
@@ -440,7 +446,7 @@ import argparse
 import polars as pl
 
 
-def parse_q_file(q_path: str, pop_map: str, output: str) -> None:
+def parse_q_file(q_path: str, fam_path: str, pop_map: str, output: str) -> None:
     """将 ADMIXTURE .Q 矩阵转为长表格式。"""
     # 读取 .Q 文件（空格分隔，无表头）
     q = pl.read_csv(q_path, separator=" ", has_header=False)
@@ -450,14 +456,13 @@ def parse_q_file(q_path: str, pop_map: str, output: str) -> None:
                       new_columns=["fid", "iid", "pat", "mat", "sex", "pheno"])
     samples = fam["iid"].to_list()
 
-    # 构建长表
-    q = q.with_columns(pl.col("column_0").alias("sample"))
-    # 实际上 .Q 没有样本名列，需要从 fam 文件获取
-    # 这里简化处理：假设行顺序与 pop.map 一致
+    # 读取群体映射
+    pop = pl.read_csv(pop_map, separator="\t", new_columns=["sample", "population"])
+
+    # 添加样本名（.Q 矩阵行顺序与 FAM 一致）
     q = q.with_row_index("row_idx")
-    q = q.with_columns(pl.col("row_idx").map_dict(
-        {i: pop["sample"][i] for i in range(len(pop))}
-    ).alias("sample"))
+    sample_ids = pl.Series("sample", samples[:len(q)])
+    q = q.with_columns(sample_ids.alias("sample"))
 
     # melt 为长表
     ancestry_cols = [c for c in q.columns if c.startswith("column_")]
@@ -470,6 +475,7 @@ def parse_q_file(q_path: str, pop_map: str, output: str) -> None:
 
     # 添加群体信息
     long = long.join(pop, on="sample", how="left")
+    long = long.drop("row_idx")
     long.write_csv(output, separator="\t")
     print(f"ADMIXTURE long table: {len(long)} rows → {output}")
 
@@ -477,10 +483,11 @@ def parse_q_file(q_path: str, pop_map: str, output: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q-file", required=True)
+    parser.add_argument("--fam-file", required=True, help="对应 PLINK .fam 文件（样本顺序）")
     parser.add_argument("--pop-map", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    parse_q_file(args.q_file, args.pop_map, args.output)
+    parse_q_file(args.q_file, args.fam_file, args.pop_map, args.output)
 ```
 
 #### scripts/aggregate_diversity.py

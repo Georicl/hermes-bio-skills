@@ -3,10 +3,11 @@ name: pathway-enrichment
 description: >
   Use when performing gene set enrichment analysis (ORA, GSEA, ssGSEA) on
   aquatic organism transcriptomics data. Covers GO/KEGG/Reactome/WikiPathways
-  via gseapy and g:Profiler, with specialized gene ID mapping for non-model
-  organisms (proxy mapping via zebrafish/Daphnia/oyster, eggNOG-mapper, custom
-  GMT libraries, background universe from expressed genes). Produces ranked
-  enrichment tables and publication-ready dot/bar/network plots.
+  via gseapy and g:Profiler, with LOCAL enrichment as the DEFAULT path for
+  non-model organisms (build gene set libraries from gene2go/gene2pathway,
+  custom GMT, OrgDb construction, proxy mapping via zebrafish/Daphnia/oyster,
+  background universe from expressed genes). Produces ranked enrichment
+  tables and publication-ready dot/bar/network plots.
 version: 1.0.0
 author: Yang Xiang
 license: MIT
@@ -51,8 +52,11 @@ metadata:
 
 ```
 有 DE 结果？
+├── 非模式物种 / 无网络 / 已有注释文件 → 本地富集（默认推荐）
+│   ├── 有 gene2go/gene2pathway 注释 → 构建本地 GMT → 本地 ORA/GSEA
+│   └── R 生态 → 构建 OrgDb → enrichGO/enrichKEGG
 ├── 有阈值基因列表（padj < 0.05, |log2FC| > 1）
-│   └── ORA → gseapy.enrichr() 或 g:Profiler
+│   └── ORA → gseapy.enrichr() 或 g:Profiler（在线）
 ├── 有排序基因列表（全部基因 + log2FC）
 │   └── GSEA → gseapy.prerank()
 └── 有表达矩阵 + 想比较样本间通路活性
@@ -149,6 +153,114 @@ def create_proxy_gene_list(
     print(f"映射后: {len(deduped)} / {len(de_results)} genes 成功映射到代理物种")
     return deduped
 ```
+
+### 本地富集路径（默认推荐）：自建基因集库 + 本地 ORA/GSEA
+
+**原则**：一旦选定一条路径，就只使用该路径，不混用在线库与本地库。
+
+对非模式物种，**默认推荐本地富集**：用户自行构建基因集库（GMT/OrgDb），
+不依赖在线数据库（Enrichr / g:Profiler）和预置 organism code。
+适合：无网络环境、物种无数据库支持、已有 gene2go / gene2pathway 注释文件。
+
+#### 1. 从 gene2go 构建本地 GO 基因集库（GMT）
+
+gene2go 注释文件（Tab 分隔，3 列：GID、GO、EVIDENCE）：
+
+```
+GID	GO	EVIDENCE
+gene_001	GO:0008150	IEA
+gene_001	GO:0003674	ISS
+gene_002	GO:0005575	IEA
+```
+
+```python
+import polars as pl
+
+# 读取 gene2go（GID, GO, EVIDENCE），去重
+# 重复的 (GID, GO) 行会导致基因集重复，务必 unique()
+go_data = pl.read_csv("gene2go.txt", separator="\t", has_header=False,
+                      new_columns=["GID", "GO", "EVIDENCE"])
+go_data = go_data.unique()
+
+# 按 GO term 聚合为基因集（GO:ID → [GID, ...]）
+go_sets = go_data.group_by("GO").agg(pl.col("GID").alias("genes"))
+
+# 写入 GMT 文件（GO:ID \t description \t gene1 gene2 ...）
+with open("go_local.gmt", "w") as f:
+    for row in go_sets.iter_rows():
+        go_id, genes = row
+        f.write(f"{go_id}\tGO local set\t" + "\t".join(genes) + "\n")
+```
+
+#### 2. 从 gene2pathway 构建本地通路基因集库（GMT）
+
+gene2pathway（GID、PATHWAY，2 列），PATHWAY 为 KEGG 通路 ID（如 `path:00010`）：
+
+```python
+kegg_data = pl.read_csv("gene2pathway.txt", separator="\t", has_header=False,
+                        new_columns=["GID", "PATHWAY"])
+# 去掉 "path:" 前缀，规范化通路 ID
+kegg_data = kegg_data.with_columns(
+    pl.col("PATHWAY").str.replace("^path:", "").alias("PATHWAY")
+)
+kegg_sets = kegg_data.group_by("PATHWAY").agg(pl.col("GID").alias("genes"))
+
+with open("kegg_local.gmt", "w") as f:
+    for row in kegg_sets.iter_rows():
+        pw_id, genes = row
+        f.write(f"{pw_id}\tKEGG local set\t" + "\t".join(genes) + "\n")
+```
+
+#### 3. 本地 ORA / GSEA（gseapy 直接读取 GMT）
+
+gseapy 的 `gene_sets` 参数支持本地 GMT 文件路径：
+
+```python
+import gseapy as gp
+
+# ORA（本地 GO 库）——使用阈值筛选的显著基因列表
+enr = gp.enrichr(
+    gene_list=sig_genes,
+    gene_sets="go_local.gmt",        # 本地 GMT 文件，替代 Enrichr 在线库
+    outdir="enrichment/ora_local/",
+    cutoff=0.05,
+)
+
+# GSEA（本地 KEGG 库）——使用全部基因排序列表
+gsea = gp.prerank(
+    rnk="enrichment/gene_rank.rnk",
+    gene_sets="kegg_local.gmt",
+    outdir="enrichment/gsea_local/",
+    min_size=15, max_size=500,
+    permutation_num=1000, seed=42,
+)
+```
+
+> **背景基因集**：本地 ORA 同样要求背景 = 表达基因（expressed genes），
+> 从 counts 矩阵提取，而非全基因组（见 Background Universe 一节）。
+
+#### 4. R 生态实现：调用软件层技能 `scientific/r-enrich`
+
+如果需要 R/clusterProfiler 生态的本地富集（OrgDb 构建、enrichGO/enrichKEGG、
+cnetplot/emapplot 网络图、pathview 通路图着色），**调用软件层技能**
+[`scientific/r-enrich`](../r-enrich/SKILL.md) 实现，本技能不重复实现 R 侧代码：
+
+```
+skill_view(name="scientific/r-enrich/r-enrich-orgdb")   # 从 gene2go 构建 OrgDb
+skill_view(name="scientific/r-enrich/r-enrich-go")      # enrichGO 本地 GO 富集
+skill_view(name="scientific/r-enrich/r-enrich-kegg")    # enrichKEGG / enricher 本地 KEGG 富集
+```
+
+> **本地 GMT vs OrgDb 选择**：
+> - 已有 gene2go/gene2pathway 注释文件 → **Python 本地 GMT**（本节第 1-3 步，轻量，无 R 依赖）；
+> - 需要 clusterProfiler 的 cnetplot/emapplot 网络图、pathview 通路图着色 → **R OrgDb**（调用 `scientific/r-enrich`）；
+> - 同一分析只选择一条路径，不混用。
+
+#### 5. 本地 KEGG 富集（无 KEGG 物种代码时）
+
+KEGG 在线 API 依赖物种代码（如 hsa、dre），非模式物种无代码时，
+使用本地基因集库执行 enricher 等价分析（enrichr + 本地 GMT，见上文第 3 节），
+无需 KEGG REST API。
 
 ### ORA: Over-Representation Analysis
 
@@ -253,17 +365,29 @@ print(f"GSEA: {len(gsea_df)} 通路, {len(sig_pathways)} 显著 (FDR < 0.25)")
 
 计算每个样本在每个通路上的活性评分，适合比较不同处理组间的通路活性。
 
+> **输入要求**：ssGSEA 对样本内基因进行排序评分，表达矩阵必须经过 **log 转换**
+> （`log2(x+1)`）。未转换的 FPKM/CPM 值域跨几个数量级，高表达基因会主导排序，
+> 导致通路活性评分失真。仅当输入已为 log 尺度（VST/rlog/log2-TPM）时可跳过。
+
 ```python
 # ssGSEA：样本级通路活性评分
 import gseapy as gp
 import polars as pl
+import numpy as np
 
-# 读取标准化表达矩阵（TMM 或 TPM）
-expr_df = pl.read_csv("expression_tmm_matrix.csv")
+# 读取 TMM 归一化 FPKM 表达矩阵（来自 bulk-rnaseq Step 4.5，或任意等效矩阵）
+expr_df = pl.read_csv("expression_tmm_fpkm_matrix.csv")
+
+# ★ log2(x+1) 转换 ★（ssGSEA 必需，避免高表达基因主导排序）
+gene_col = "gene_id"
+sample_cols = [c for c in expr_df.columns if c != gene_col]
+expr_log = expr_df.with_columns(
+    [(pl.col(c) + 1).log(base=2).alias(c) for c in sample_cols]
+)
 
 # 转为 pandas DataFrame（gseapy 要求）
 # gene_id 作为 index，列名为 sample_id
-expr_pd = expr_df.to_pandas().set_index("gene_id")
+expr_pd = expr_log.to_pandas().set_index(gene_col)
 
 # 运行 ssGSEA
 ssgsea_res = gp.ssgsea(
@@ -459,3 +583,5 @@ pip install gseapy gprofiler-official polars biopython seaborn matplotlib
 - [ ] 映射率记录在案（如"65% of query genes mapped to zebrafish"）
 - [ ] 使用了正确的 BUSCO/eggNOG lineage
 - [ ] 自定义 GMT 文件格式正确、基因名统一
+- [ ] 本地富集路径：gene2go/gene2pathway 注释已转换为 GMT，且 (GID, GO) 去重
+- [ ] 本地富集路径：背景基因集 = 表达基因（非全基因组）

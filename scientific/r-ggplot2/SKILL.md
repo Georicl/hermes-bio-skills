@@ -6,6 +6,10 @@ description: >
 version: 1.0.0
 author: Yang Xiang
 license: MIT
+metadata:
+  hermes:
+    tags: [ggplot2, r, visualization, data-plotting, publication-ready]
+    related_skills: [r-ggplot2/heatmap, r-ggplot2/volcano, r-ggplot2/bar, r-ggplot2/violin, r-ggplot2/pop-structure, seaborn, matplotlib]
 ---
 
 # r-ggplot2 — R Data Visualization Skill
@@ -13,6 +17,10 @@ license: MIT
 ## Overview
 
 This skill generates publication-ready figures using R ggplot2. Load this skill when you need to visualize any type of data plot in R. For specialized plot types (heatmap, volcano), you can optionally load the corresponding sub-skill directly, or let this skill handle it generically.
+
+> **Python 替代方案**：同一图表类型亦可用 Python 生态实现——统计图表（火山图、小提琴图、热图）见
+> [`scientific/seaborn`](../seaborn/SKILL.md)，深度定制绘图（Manhattan、基因组轨道、多面板）见
+> [`scientific/matplotlib`](../matplotlib/SKILL.md)。两个语言栈互为替代方案，按用户环境/语言偏好选择。
 
 ## Quick Start
 
@@ -103,8 +111,11 @@ font_add("Arial", regular = "Arial.ttf", bold = "Arial_Bold.ttf")
 Before plotting, ensure data is in the right shape:
 
 ```r
-# Z-score normalization for heatmaps
-data_z <- scale(data)
+# For heatmaps — see r-ggplot2/heatmap sub-skill for full guidance
+# Scenario A: Expression level heatmap — use TMM-normalized FPKM directly, NO transformation
+# Scenario B: Expression pattern heatmap — log2 + row-wise Z-score
+data_log <- log2(data + 1)              # variance stabilization
+data_z <- t(scale(t(data_log)))         # row-wise Z-score
 
 # Pivot longer for ggplot2 (most geoms expect long format)
 library(tidyr)
@@ -140,7 +151,9 @@ This skill handles any ggplot2-supported plot type. Common ones:
 - **Factor order**: Categorical variables default to alphabetical order. Use `factor(..., levels = c(...))` to control order.
 - **Chinese characters**: Without proper font setup, Chinese labels render as empty boxes. Use `showtext` package.
 - **Legend duplication**: Adding multiple color/fill scales without clearing the old legend causes duplicates.
-- **Z-score for heatmaps**: Always clarify whether rows or columns should be normalized independently.
+- **Heatmap preprocessing**: Two distinct scenarios — (A) expression level uses TMM-normalized FPKM
+  directly (no log, no Z-score); (B) expression pattern uses `log2(x+1)` then row-wise
+  Z-score. Always decide the biological question first. See `r-ggplot2/heatmap` sub-skill.
 
 ## Verification Steps
 

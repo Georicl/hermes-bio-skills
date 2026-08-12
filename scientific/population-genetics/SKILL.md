@@ -45,6 +45,11 @@ metadata:
 - 适应性进化与选择信号检测
 - 低覆盖度重测序数据的群体遗传分析
 
+> **绘图说明**：本技能内嵌的 matplotlib 代码用于快速查看中间结果；
+> 出版级图表（PCA 散点图、ADMIXTURE 堆叠条形图、Fst 热图等）请调用软件层技能
+> [`seaborn`](../seaborn/SKILL.md) / [`matplotlib`](../matplotlib/SKILL.md) 或
+> R 版 [`r-ggplot2/pop-structure`](../r-ggplot2/pop-structure/SKILL.md) 实现。
+
 ## When to Use
 
 - 需要从 VCF 文件进行 SNP 质控过滤（MAF、缺失率、LD pruning）

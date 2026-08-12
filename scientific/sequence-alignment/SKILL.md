@@ -46,7 +46,7 @@ metadata:
 - 双序列比对（使用 BioPython `Align.PairwiseAligner` 或 `biopython` 技能）
 - 序列比对后直接建树（使用 `phylogenetics` 技能，它内含简要比对步骤）
 - 全基因组比对（使用 MUMmer / minimap2，超出本技能范围）
-- 读段比对到参考基因组（使用 STAR / HISAT2 / BWA，参见 `bulk-rnaseq` / `dna-seq`）
+- 读段比对到参考基因组（使用 STAR / HISAT2 / BWA，参见 `bulk-rnaseq` / `variant-calling`）
 
 ## Installation
 

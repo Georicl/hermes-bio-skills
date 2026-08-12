@@ -11,7 +11,7 @@ license: MIT
 metadata:
   hermes:
     tags: [go-enrichment, clusterprofiler, enrichplot, dotplot, barplot, cnetplot, gene-ontology, r]
-    related_skills: [r-enrich-orgdb, r-enrich-kegg, r-ggplot2]
+    related_skills: [r-enrich-orgdb, r-enrich-kegg, r-ggplot2, pathway-enrichment]
 ---
 
 # r-enrich/r-enrich-go — GO Enrichment Analysis

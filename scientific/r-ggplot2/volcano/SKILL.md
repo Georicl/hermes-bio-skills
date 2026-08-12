@@ -11,7 +11,7 @@ category: data-viz
 metadata:
   hermes:
     tags: [differential-expression, volcano-plot, ggplot2, r]
-    related_skills: [r-ggplot2]
+    related_skills: [r-ggplot2, seaborn]
 ---
 
 # r-ggplot2/volcano — Volcano Plot Skill

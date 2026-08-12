@@ -1,20 +1,20 @@
 ---
 name: dna-seq-cq
-description: Use when performing sex-specific region analysis using CQ (Chromosome Quotient) method. Requires female and male sorted BAM files. Outputs filtered CQ results and interactive visualization reports.
+description: Use when performing sex-specific region analysis using CQ (Chromosome Quotient) method as an independent orchestration module in DNA-seq workflows. Requires female and male sorted BAM files. Outputs filtered CQ results and interactive visualization reports.
 version: 1.0.0
 author: Yang Xiang
 license: MIT
 metadata:
   hermes:
     tags: [dna-seq, cq-analysis, sex-specific, chromosome-quotient, gender]
-    related_skills: [dna-seq, dna-seq-align]
+    related_skills: [variant-calling, pysam]
 ---
 
-# DNA-seq Optional: Sex-Specific Region Analysis (CQ Tools)
+# CQ Analysis: Sex-Specific Region Detection (Independent Orchestration Module)
 
 ## Overview
 
-DNA-seq 流程的可选步骤，使用 **CQ (Chromosome Quotient)** 方法计算性别特异区域。
+DNA-seq 分析流程中的**独立编排模块**，使用 **CQ (Chromosome Quotient)** 方法计算性别特异区域。独立于群体基因组学流程运行，输入为雌雄配对的排序 BAM。
 
 基于雌雄样本的比对数据，通过窗口化覆盖度分析和 CPM 标准化，识别性别特异性基因组区域（如 Y 染色体特异区、X 染色体失活区等）。
 
@@ -42,22 +42,26 @@ DNA-seq 流程的可选步骤，使用 **CQ (Chromosome Quotient)** 方法计算
 - RNA-seq 数据（应使用表达量分析方法）
 - 已有明确的性别特异区域注释，只需验证
 
-## Data Bus: sample_info.csv
+## Installation
 
-`sample_info.csv` 位于 `output_dir/` 根目录。
+cq-tools 非 conda 发行，需从 GitHub 源码安装：
 
-CQ 分析步骤追加以下列：
+```bash
+# 源码安装（构建方式以仓库 README 为准）
+git clone https://github.com/Georicl/CQ_tools.git
+cd CQ_tools
+# 按仓库 README 完成构建（make / pip install 等）并加入 PATH
 
-| 列名 | 说明 |
-|------|------|
-| `cq_result` | 过滤后的 CQ 结果文件路径 (F_M_CQ.filter.tsv) |
-| `chrom_length` | 染色体长度文件路径 (chromosome_length.tsv) |
-| `cq_plot_png` | 静态分布图路径 (CQ_distribution.png) |
-| `cq_plot_html` | 交互式 HTML 报告路径 (CQ_distribution.html) |
-| `cq_genes_tsv` | CQ 特异区域内的基因列表 (CQ_specific_genes.tsv，仅在提供 GFF3 时生成) |
-| `cq_status` | PASS / WARN / FAIL |
+# 验证安装
+cq-tools --help
+```
+
+> 依赖：需预先安装 samtools（BAM 读取与覆盖度统计）；绘图功能依赖 matplotlib。
 
 ## Input
+
+> 本模块不依赖数据总线：所有输入通过显式参数提供。上游 BAM 由比对/预处理步骤产出
+> （参见 `scientific/variant-calling` 的输入约定）。
 
 ### 必需输入
 
@@ -86,7 +90,6 @@ CQ 分析步骤追加以下列：
 
 ```
 output_dir/
-├── sample_info.csv                    ← 数据总线（根目录）
 ├── cq/
 │   ├── CQ.log                         ← 执行日志
 │   ├── chromosome_windows.tsv         ← 生成的基因组窗口 (BED 格式)
@@ -96,13 +99,6 @@ output_dir/
 │   ├── CQ_distribution.html           ← 交互式 HTML 报告
 │   └── CQ_specific_genes.tsv          ← CQ 特异区域内的基因列表（提供 GFF3 时生成）
 └── ...
-```
-
-### sample_info.csv 示例（CQ 分析完成后）
-
-```csv
-sample_name,bam_data,align_rate,align_status,cq_result,chrom_length,cq_plot_png,cq_plot_html,cq_status
-female,/data/align/female_sorted.bam,0.98,PASS,/data/cq/F_M_CQ.filter.tsv,/data/cq/chromosome_length.tsv,/data/cq/CQ_distribution.png,/data/cq/CQ_distribution.html,PASS
 ```
 
 ### F_M_CQ.filter.tsv 文件格式
@@ -258,7 +254,7 @@ ls -lh {output_dir}/cq/CQ_distribution.png
 ls -lh {output_dir}/cq/CQ_distribution.html
 ```
 
-验证通过后，更新 `sample_info.csv`（追加 `cq_result`、`chrom_length`、`cq_plot_png`、`cq_plot_html`、`cq_status`）。
+验证通过后，向用户输出结构化汇报（见 Phase 4）。
 
 ### Phase 4: 向用户汇报
 
@@ -272,7 +268,6 @@ ls -lh {output_dir}/cq/CQ_distribution.html
 - CQ 结果: F_M_CQ.filter.tsv ({n_rows} 行)
 - 图表: CQ_distribution.png, CQ_distribution.html
 - 基因注释: {CQ_specific_genes.tsv 或 "未提供 GFF3"}
-- sample_info.csv 已更新
 ```
 
 失败时：
@@ -319,7 +314,7 @@ $$CPM = \frac{\text{Reads in Window}}{\text{Total Mapped Reads in Sample}} \time
 
 ## Verification Checklist
 
-- [ ] `sample_info.csv` 存在且含该样本 `cq_result`、`chrom_length`、`cq_plot_png`、`cq_plot_html`、`cq_status`
+- [ ] `cq/` 目录含全部产物：`F_M_CQ.filter.tsv`、`chromosome_length.tsv`、`CQ_distribution.png`、`CQ_distribution.html`
 - [ ] `F_M_CQ.filter.tsv` 存在且包含有效数据行（> 100 行为佳）
 - [ ] `chromosome_length.tsv` 存在且包含所有染色体信息
 - [ ] `CQ_distribution.png` 和 `CQ_distribution.html` 均已生成

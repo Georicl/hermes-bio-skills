@@ -88,12 +88,12 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report, confusion_matrix
 import numpy as np
 
-# 读取表达矩阵和样本标签
+# 读取表达矩阵和样本标签（样本元数据文件，非数据总线）
 expr_df = pl.read_csv("expression_matrix.csv")
-sample_info = pl.read_csv("sample_info.csv")
+sample_info = pl.read_csv("metadata.csv")
 
 # 构建特征矩阵 X 和标签 y
-# X: 样本 × 基因表达值（已 log2(TPM+1) 转换）
+# X: 样本 × 基因表达值（已 log2(FPKM+1) 转换；TMM 归一化 FPKM 或任意 log 尺度表达矩阵均可）
 # set_index 使 gene_id 成为 pandas index，T 后得到 (n_samples, n_genes)
 X = expr_df.to_pandas().set_index("gene_id").T.values
 y = sample_info["population"].to_numpy()            # 种群标签
@@ -198,7 +198,7 @@ import numpy as np
 # 读取 SNP 基因型矩阵或表达矩阵
 # 此处以表达矩阵为例（样本 × 基因）
 expr_df = pl.read_csv("expression_matrix.csv")
-sample_info = pl.read_csv("sample_info.csv")
+sample_info = pl.read_csv("metadata.csv")
 
 X = expr_df.to_pandas().set_index("gene_id").T.values    # shape: (n_samples, n_genes)
 populations = sample_info["population"].to_list()
@@ -264,7 +264,7 @@ import numpy as np
 
 # 准备数据
 expr_df = pl.read_csv("expression_matrix.csv")
-sample_info = pl.read_csv("sample_info.csv")
+sample_info = pl.read_csv("metadata.csv")
 X = expr_df.drop("gene_id").to_pandas().T.values
 y = sample_info["population"].to_numpy()
 gene_names = expr_df["gene_id"].to_list()
