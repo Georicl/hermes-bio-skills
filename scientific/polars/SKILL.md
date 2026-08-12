@@ -8,7 +8,7 @@ description: >
   annotations, multi-omics integration (transcriptomics + proteomics + metabolomics),
   and pivot/melt reshaping. Replaces pandas in all bioinformatics data wrangling tasks.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -16,37 +16,38 @@ metadata:
     related_skills: [pydeseq2, bulk-rnaseq, pathway-enrichment, scikit-learn, seaborn, matplotlib, variant-calling, population-genetics, comparative-genomics, metagenomics, busco-assessment, population-genomics-pipeline]
 ---
 
-# Polars 高性能数据表处理
+# Polars High-Performance Tabular Data Processing
 
 ## Overview
 
-Polars 是基于 Rust 的高性能 DataFrame 库，专为大规模数据表设计。在水生
-生物多组学研究中，数据规模常常超出 pandas 的舒适区：上万基因 × 数十样本
-的 counts matrix、百万行 VCF 注释、多组学交叉整合。Polars 通过 lazy
-evaluation（惰性求值）、parallel execution（并行执行）和 out-of-core
-（外存计算）能力，提供比 pandas 快 10-100 倍的数据处理体验。
+Polars is a Rust-based high-performance DataFrame library designed for
+large-scale tabular data. In aquatic multi-omics research, data volumes often
+exceed pandas' comfort zone: counts matrices of tens of thousands of genes ×
+dozens of samples, million-row VCF annotations, and multi-omics
+cross-integration. Polars delivers 10-100x faster data processing than pandas
+through lazy evaluation, parallel execution, and out-of-core computation.
 
-核心优势（对比 pandas）：
-- **Lazy evaluation**：构建查询计划后一次性优化执行，减少中间内存分配
-- **并行计算**：自动利用多核 CPU，无需 multiprocessing 包装
-- **Out-of-core**：`scan_csv()` / `scan_parquet()` 流式读取超出内存的文件
-- **表达力强**：链式操作 + 类型安全，避免 pandas 的 chained assignment 陷阱
-- **零拷贝互操作**：与 PyArrow、NumPy 零拷贝共享内存
+Core advantages (vs pandas):
+- **Lazy evaluation**: build a query plan and execute it in one optimized pass, reducing intermediate memory allocation
+- **Parallel execution**: automatically uses multiple CPU cores without multiprocessing wrappers
+- **Out-of-core**: `scan_csv()` / `scan_parquet()` stream files that exceed memory
+- **Expressiveness**: chained operations + type safety, avoiding pandas chained-assignment pitfalls
+- **Zero-copy interoperability**: zero-copy shared memory with PyArrow and NumPy
 
 ## When to Use
 
-- 处理大型基因表达矩阵（>100MB counts matrix）
-- 多源数据关联：gene annotation + expression + variant 多表 join
-- 多组学整合：转录组 + 蛋白质组 + 代谢组交叉分析
-- VCF 注释表解析（百万行级）
-- 需要 pivot/melt 重塑数据形状
-- 需要流式处理超出内存的基因组文件
+- Processing large gene expression matrices (>100 MB counts matrices)
+- Multi-source data joins: gene annotation + expression + variant tables
+- Multi-omics integration: transcriptome + proteome + metabolome cross-analysis
+- Parsing VCF annotation tables (million-row scale)
+- Reshaping data with pivot/melt
+- Streaming genomic files that exceed memory
 
-**不适用于：**
-- 纯数值矩阵运算（使用 NumPy / SciPy）
-- 统计建模（使用 statsmodels / PyDESeq2）
-- 绘图（使用 seaborn / matplotlib，Polars 只负责数据准备）
-- 单行脚本或交互式探索（pandas 在 Jupyter 中仍有交互优势）
+**Not suitable for:**
+- Pure numeric matrix operations (use NumPy / SciPy)
+- Statistical modeling (use statsmodels / PyDESeq2)
+- Plotting (use seaborn / matplotlib; Polars only prepares data)
+- One-off scripts or interactive exploration (pandas still has interactive advantages in Jupyter)
 
 ## Installation
 
@@ -62,7 +63,7 @@ pip install polars[connectorx]
 
 ## Workflow
 
-### 基础操作速查
+### Quick reference for basic operations
 
 ```python
 import polars as pl
@@ -94,9 +95,10 @@ result = (
 )
 ```
 
-### Pattern 1: 大型 Counts Matrix 读取与处理
+### Pattern 1: Reading and processing large counts matrices
 
-水生生物转录组研究中，counts matrix 可能包含 50,000+ genes × 50+ samples。
+In aquatic transcriptomics, a counts matrix may contain 50,000+ genes × 50+
+samples.
 
 ```python
 # 读取大型 counts matrix（惰性模式，不立即加载到内存）
@@ -138,9 +140,9 @@ print(f"原始基因数: {counts_lazy.select(pl.len()).collect().item()}")
 print(f"过滤后基因数: {filtered_df.shape[0]}")
 ```
 
-### Pattern 2: 多源数据 Join
+### Pattern 2: Multi-source data joins
 
-基因组研究中经常需要将多个来源的数据关联在一起。
+Genomic studies frequently need to join data from multiple sources.
 
 ```python
 # 场景：关联 gene annotation + expression + variant 数据
@@ -198,9 +200,10 @@ print(f"差异表达 + 高影响变异基因: {priority_genes.shape[0]}")
 priority_genes.write_csv("priority_genes.csv")
 ```
 
-### Pattern 3: 多组学整合 (Multi-Omics Integration)
+### Pattern 3: Multi-Omics Integration
 
-水生生物研究常结合转录组、蛋白质组和代谢组数据。
+Aquatic biology research often combines transcriptome, proteome, and metabolome
+data.
 
 ```python
 # ========== 多组学数据整合 ==========
@@ -273,7 +276,7 @@ multi_sig.write_csv("multi_omics_consistent.csv")
 print(f"多层一致显著基因/通路: {multi_sig.shape[0]}")
 ```
 
-### Pattern 4: Pivot / Melt 数据重塑
+### Pattern 4: Pivot / Melt data reshaping
 
 ```python
 # ========== Melt: 宽表 → 长表 ==========
@@ -333,7 +336,7 @@ expr_annotated = (
 expr_annotated.write_csv("mean_expression_by_treatment.csv")
 ```
 
-### Pattern 5: Out-of-Core 大文件处理
+### Pattern 5: Out-of-core large file processing
 
 ```python
 # ========== Out-of-Core: 处理超出内存的 VCF 注释文件 ==========
@@ -375,7 +378,7 @@ csv_to_parquet("counts_matrix.csv", "counts_matrix.parquet")
 csv_to_parquet("gene_annotation.tsv", "gene_annotation.parquet", separator="\t")
 ```
 
-### Pattern 6: BUSCO 结果汇总与 Salmon 批量导入
+### Pattern 6: BUSCO result aggregation and Salmon batch import
 
 ```python
 # ========== BUSCO 结果汇总 ==========
@@ -437,10 +440,10 @@ def salmon_to_counts_matrix(salmon_dir: str) -> pl.DataFrame:
     return merged
 ```
 
-### Pattern 7: 与 seaborn / matplotlib 协作
+### Pattern 7: Working with seaborn / matplotlib
 
-Polars 负责数据准备，seaborn/matplotlib 负责绘图。Polars DataFrame 可直接
-传给 seaborn 绘图函数。
+Polars handles data preparation; seaborn/matplotlib handle plotting. Polars
+DataFrames can be passed to seaborn plotting functions directly.
 
 ```python
 import polars as pl
@@ -490,47 +493,61 @@ plt.close()
 
 ## Common Pitfalls
 
-1. **忘记 `.collect()`** → `scan_csv()` 返回 LazyFrame，不会自动执行。必须调用 `.collect()` 或 `.collect(streaming=True)` 才能获得结果。
-2. **列名大小写敏感** → Polars 列名严格区分大小写，`Gene_ID` 和 `gene_id` 是不同的列。Join 前务必确认列名完全匹配。
-3. **outer join 后未 fill_null** → `how="outer_coalesce"` 合并后，缺失值为 null。数值列需要 `.fill_null(0)` 填充，否则下游计算报错。
-4. **pandas 思维写 Polars 代码** → 避免 `df.iter_rows()` 逐行遍历（极慢），应使用向量化表达式（`pl.when().then().otherwise()`）和 `group_by().agg()`。
-5. **大文件用 read_csv 而非 scan_csv** → 超过 500MB 的 CSV 应使用 `scan_csv()` + `.collect(streaming=True)`，否则内存占用翻倍。
-6. **Parquet schema 推断错误** → 首次读取 TSV 注释文件时，用 `schema` 参数显式指定列类型，避免 Polars 误推断（如把 gene_id 推断为数值型）。
-7. **多表 join 链中列名冲突** → 多个表都有 `gene_id` 列时，join 后的列名可能重叠。使用 `.select()` 只保留需要的列，或 join 前 `.rename()` 冲突列。
-8. **与 sklearn 互操作时类型错误** → scikit-learn 需要 NumPy array，不能直接接收 Polars DataFrame。使用 `df.to_numpy()` 或 `df.select(pl.all().exclude("gene_id")).to_numpy()` 转换。
+1. **Forgetting `.collect()`** → `scan_csv()` returns a LazyFrame that does not
+   execute automatically. Call `.collect()` or `.collect(streaming=True)` to
+   obtain results.
+2. **Case-sensitive column names** → Polars column names are case-sensitive;
+   `Gene_ID` and `gene_id` are different columns. Confirm exact matches before joins.
+3. **fill_null missing after outer joins** → `how="outer_coalesce"` leaves nulls
+   for missing values. Numeric columns need `.fill_null(0)`, otherwise downstream
+   computations fail.
+4. **Writing Polars code with pandas habits** → avoid row-by-row `df.iter_rows()`
+   (very slow); use vectorized expressions (`pl.when().then().otherwise()`) and
+   `group_by().agg()`.
+5. **read_csv instead of scan_csv for large files** → for CSVs over 500 MB use
+   `scan_csv()` + `.collect(streaming=True)`, otherwise memory usage doubles.
+6. **Wrong Parquet/TSV schema inference** → specify column types explicitly with
+   the `schema` parameter when first reading TSV annotation files to avoid wrong
+   inference (e.g. gene_id inferred as numeric).
+7. **Column name conflicts in multi-table join chains** → when multiple tables
+   have a `gene_id` column, joined column names can collide. Use `.select()` to
+   keep only needed columns, or `.rename()` conflicting columns before joining.
+8. **Type errors when interoperating with sklearn** → scikit-learn needs NumPy
+   arrays, not Polars DataFrames directly. Convert with `df.to_numpy()` or
+   `df.select(pl.all().exclude("gene_id")).to_numpy()`.
 
 ## Verification Checklist
 
-### 数据加载
+### Data loading
 
-- [ ] CSV/TSV 列类型推断正确（gene_id 为 Utf8，counts 为 Int64）
-- [ ] 大文件使用 `scan_csv` 而非 `read_csv`
-- [ ] TSV 文件设置了 `separator="\t"`
-- [ ] 注释文件跳过了头部注释行（`comment_prefix`）
+- [ ] CSV/TSV column types inferred correctly (gene_id as Utf8, counts as Int64)
+- [ ] `scan_csv` used for large files instead of `read_csv`
+- [ ] `separator="\t"` set for TSV files
+- [ ] Header comment lines skipped in annotation files (`comment_prefix`)
 
-### 数据处理
+### Data processing
 
-- [ ] Join 前列名完全匹配（大小写、前后空格）
-- [ ] outer join 后缺失值已填充
-- [ ] 去重操作保留了正确记录（检查 `keep` 参数）
-- [ ] 过滤条件逻辑正确（特别注意 `&` 和 `|` 的优先级）
+- [ ] Column names match exactly before joins (case, whitespace)
+- [ ] Missing values filled after outer joins
+- [ ] Deduplication keeps the correct records (check the `keep` parameter)
+- [ ] Filter condition logic correct (mind `&` and `|` precedence)
 
-### 多组学整合
+### Multi-omics integration
 
-- [ ] 各层数据 gene_id 格式统一（Ensembl ID / gene symbol / 自定义 ID）
-- [ ] 映射率记录在案（各层 join 后的匹配比例）
-- [ ] 方向一致性分析结果符合生物学预期
+- [ ] gene_id formats unified across layers (Ensembl ID / gene symbol / custom ID)
+- [ ] Mapping rates recorded (match proportion after each layer's join)
+- [ ] Directional consistency results match biological expectation
 
-### 性能
+### Performance
 
-- [ ] 大文件（>500MB）使用 streaming 模式
-- [ ] 频繁访问的 CSV 已转为 Parquet
-- [ ] 无逐行遍历（iter_rows）的反模式
-- [ ] 复杂查询链使用 LazyFrame 而非 eager DataFrame
+- [ ] Streaming mode used for large files (>500 MB)
+- [ ] Frequently accessed CSVs converted to Parquet
+- [ ] No row-by-row iteration (iter_rows) anti-pattern
+- [ ] LazyFrame used for complex query chains instead of eager DataFrames
 
-### 与下游工具互操作
+### Interop with downstream tools
 
-- [ ] 传给 seaborn/matplotlib 前已 `.to_pandas()`
-- [ ] 传给 scikit-learn 前已 `.to_numpy()`
-- [ ] 传给 pydeseq2 前 gene_id 设为 index
-- [ ] 输出 CSV 包含所有必要列、格式正确
+- [ ] `.to_pandas()` before passing to seaborn/matplotlib
+- [ ] `.to_numpy()` before passing to scikit-learn
+- [ ] gene_id set as index before passing to pydeseq2
+- [ ] Output CSVs contain all necessary columns with correct formats

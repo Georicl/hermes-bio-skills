@@ -6,7 +6,7 @@ description: >
   reduction for population structure, and feature selection for key gene identification.
   Provides reproducible Pipeline + cross-validation workflows for aquatic biology research.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -18,27 +18,30 @@ metadata:
 
 ## Overview
 
-Scikit-learn 提供了一套完整的机器学习工具链，适用于基因组学中的样本分类、
-基因聚类、群体结构降维和关键基因筛选。在水生生物基因组学中，典型应用包括：
-基于基因表达谱的鱼类种群分类、水产养殖胁迫响应基因模块识别、环境样本聚类分析。
+Scikit-learn provides a complete machine learning toolchain for genomics:
+sample classification, gene clustering, population structure dimensionality
+reduction, and key gene selection. Typical applications in aquatic genomics
+include: fish population classification from expression profiles, stress
+response gene module identification in aquaculture, and environmental sample
+clustering.
 
-核心原则：
-- **Pipeline 封装**：预处理 + 模型捆绑，避免数据泄露
-- **交叉验证**：可重复的模型评估
-- **先拆分后处理**：train/test split 必须在任何预处理之前（CRITICAL）
+Core principles:
+- **Pipeline encapsulation**: bundle preprocessing + model, avoiding data leakage
+- **Cross-validation**: reproducible model evaluation
+- **Split before preprocessing**: train/test split must precede any preprocessing (CRITICAL)
 
 ## When to Use
 
-- 基于基因表达谱对样本进行分类（如不同鱼种、不同胁迫处理组）。
-- 对基因进行共表达模块聚类（AgglomerativeClustering）。
-- 使用 PCA 探索群体结构或样本关系。
-- 使用递归特征消除（RFECV）筛选关键基因。
-- 需要可重复的 Pipeline + 交叉验证工作流。
+- Classifying samples from gene expression profiles (e.g. different fish species, different stress treatment groups).
+- Clustering genes into co-expression modules (AgglomerativeClustering).
+- Exploring population structure or sample relationships with PCA.
+- Selecting key genes with recursive feature elimination (RFECV).
+- Reproducible Pipeline + cross-validation workflows.
 
-**不适用于：**
-- 深度学习任务（如序列预测、图像识别）— 使用 PyTorch。
-- 大规模单细胞数据分析（> 100k cells）— 使用 scanpy。
-- 贝叶斯统计推断 — 使用 PyMC 或 Stan。
+**Not suitable for:**
+- Deep learning tasks (e.g. sequence prediction, image recognition) — use PyTorch.
+- Large-scale single-cell analysis (> 100k cells) — use scanpy.
+- Bayesian statistical inference — use PyMC or Stan.
 
 ## Installation
 
@@ -46,7 +49,7 @@ Scikit-learn 提供了一套完整的机器学习工具链，适用于基因组�
 pip install scikit-learn
 ```
 
-推荐配合使用：
+Recommended companions:
 ```bash
 pip install polars        # 高效数据预处理
 pip install matplotlib    # 结果可视化
@@ -55,10 +58,11 @@ pip install seaborn       # 统计图表
 
 ## Workflow
 
-### CRITICAL: 先拆分，后处理
+### CRITICAL: Split first, preprocess later
 
-**任何预处理（标准化、特征选择、降维）都必须在 train/test split 之后进行。**
-直接在全部数据上做预处理再拆分会导致数据泄露（data leakage），模型评估结果虚高。
+**Any preprocessing (standardization, feature selection, dimensionality
+reduction) must happen AFTER the train/test split.** Preprocessing on the full
+dataset before splitting causes data leakage and inflated model evaluation.
 
 ```python
 from sklearn.model_selection import train_test_split
@@ -75,9 +79,9 @@ X_scaled = StandardScaler().fit_transform(X)  # 数据泄露！
 X_train, X_test = train_test_split(X_scaled)
 ```
 
-### 1. 分类 — Random Forest 样本分类
+### 1. Classification — Random Forest sample classification
 
-基于基因表达谱对不同鱼类种群进行分类。
+Classify fish populations from gene expression profiles.
 
 ```python
 import polars as pl
@@ -128,9 +132,9 @@ y_pred = pipe.predict(X_test)
 print(classification_report(y_test, y_pred))
 ```
 
-### 2. 聚类 — 基因共表达模块
+### 2. Clustering — gene co-expression modules
 
-使用层次聚类识别共表达基因模块。
+Use hierarchical clustering to identify co-expressed gene modules.
 
 ```python
 from sklearn.cluster import AgglomerativeClustering
@@ -184,9 +188,9 @@ for module_id in range(best_k):
     print(f"Module {module_id}: {len(genes_in_module)} genes")
 ```
 
-### 3. 降维 — PCA 群体结构分析
+### 3. Dimensionality reduction — PCA population structure analysis
 
-使用 PCA 探索样本间的群体结构和遗传关系。
+Use PCA to explore population structure and genetic relationships among samples.
 
 ```python
 from sklearn.decomposition import PCA
@@ -248,9 +252,10 @@ fig.tight_layout()
 fig.savefig("pca_population_structure.pdf", bbox_inches="tight")
 ```
 
-### 4. 特征选择 — RFECV 关键基因筛选
+### 4. Feature selection — RFECV key gene selection
 
-使用递归特征消除 + 交叉验证识别区分种群的关键基因。
+Use recursive feature elimination + cross-validation to identify key genes
+discriminating populations.
 
 ```python
 from sklearn.feature_selection import RFECV
@@ -324,9 +329,9 @@ ax.spines["right"].set_visible(False)
 fig.savefig("rfecv_feature_selection.pdf", bbox_inches="tight")
 ```
 
-### 5. 完整 Pipeline — 可重复工作流
+### 5. Complete Pipeline — reproducible workflow
 
-将所有步骤封装为可重复的 Pipeline。
+Encapsulate all steps into a reproducible Pipeline.
 
 ```python
 from sklearn.pipeline import Pipeline
@@ -373,39 +378,41 @@ print(f"Test accuracy: {test_accuracy:.3f}")
 
 ## Common Pitfalls
 
-1. **数据泄露（CRITICAL）** — 在 train/test split 之前进行标准化、PCA 或特征选择
-   会导致模型在测试集上虚高。始终先 split，再通过 Pipeline 处理。
+1. **Data leakage (CRITICAL)** — standardizing, PCA, or feature selection before
+   the train/test split inflates test-set performance. Always split first, then
+   process through the Pipeline.
 
-2. **类别不平衡** — 水生生物数据中不同种群样本量往往不均。务必设置
-   `class_weight="balanced"` 或使用 SMOTE 过采样。
+2. **Class imbalance** — aquatic datasets often have unequal population sample
+   sizes. Set `class_weight="balanced"` or use SMOTE oversampling.
 
-3. **基因数 >> 样本数** — 基因组数据通常是高维小样本（p >> n 问题）。
-   必须先做特征筛选或降维（PCA），否则随机森林等模型容易过拟合。
+3. **Genes >> samples** — genomic data is typically high-dimensional with small
+   samples (the p >> n problem). Perform feature selection or dimensionality
+   reduction (PCA) first, otherwise models like random forests easily overfit.
 
-4. **随机种子** — 所有涉及随机性的步骤（train_test_split、RandomForest、PCA）
-   必须设置 `random_state` 以确保可重复性。
+4. **Random seeds** — set `random_state` for all stochastic steps
+   (train_test_split, RandomForest, PCA) to ensure reproducibility.
 
-5. **RFECV 计算开销** — 当特征数超过 20000 时，RFECV 可能非常慢。
-   建议先用方差过滤筛选 top 2000-5000 基因，再进行 RFECV。
+5. **RFECV computational cost** — RFECV can be very slow beyond 20,000 features.
+   Filter by variance to the top 2000-5000 genes first, then run RFECV.
 
-6. **聚类数选择** — AgglomerativeClustering 需要预设 n_clusters。
-   使用轮廓系数（silhouette_score）或 gap statistic 辅助选择，
-   不要凭直觉设定。
+6. **Cluster count selection** — AgglomerativeClustering requires a preset
+   n_clusters. Use the silhouette score or gap statistic to guide the choice;
+   never set it by intuition alone.
 
-7. **PCA 输入数据** — PCA 对量纲敏感，必须先 StandardScaler 标准化。
-   否则高表达基因会主导主成分。
+7. **PCA input data** — PCA is scale-sensitive; always StandardScaler first.
+   Otherwise highly expressed genes dominate the principal components.
 
 ---
 
 ## Verification Checklist
 
-- [ ] train/test split 在所有预处理步骤之前执行
-- [ ] Pipeline 封装了 scaler + 模型（StandardScaler 在训练集 fit，测试集 transform）
-- [ ] `random_state` 已设置以保证可重复性
-- [ ] `class_weight="balanced"` 用于处理类别不平衡
-- [ ] 交叉验证使用 StratifiedKFold（保持类别比例）
-- [ ] 高维数据（p >> n）已做特征筛选或 PCA 降维
-- [ ] 测试集仅在最终评估时使用一次（不参与超参数调优）
-- [ ] RFECV 在训练集上运行（非全量数据）
-- [ ] 聚类结果使用轮廓系数验证
-- [ ] PCA 碎石图显示前 2-3 个主成分累计方差解释率 > 50%
+- [ ] train/test split performed before any preprocessing step
+- [ ] Pipeline encapsulates scaler + model (StandardScaler fit on train, transform on test)
+- [ ] `random_state` set for reproducibility
+- [ ] `class_weight="balanced"` used for class imbalance
+- [ ] StratifiedKFold used for cross-validation (preserving class proportions)
+- [ ] Feature selection or PCA reduction applied for high-dimensional data (p >> n)
+- [ ] Test set used only once for final evaluation (not involved in hyperparameter tuning)
+- [ ] RFECV run on the training set (not the full dataset)
+- [ ] Clustering results validated with the silhouette score
+- [ ] PCA scree plot shows cumulative variance > 50% for the first 2-3 components

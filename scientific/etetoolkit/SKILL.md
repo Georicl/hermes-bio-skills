@@ -8,7 +8,7 @@ description: >
   export (PDF/SVG/PNG). Optimized for large aquatic species phylogenies (100+
   taxa) with habitat, salinity, and depth annotations.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -20,37 +20,38 @@ metadata:
 
 ## Overview
 
-ETE Toolkit 是系统发育树可视化和注释的 Python 框架，支持丰富的图形标注与出版级输出。
+ETE Toolkit is a Python framework for phylogenetic tree visualization and
+annotation, supporting rich graphical annotation and publication-grade output.
 
-| 功能模块 | 核心类/方法 | 用途 |
-|---------|------------|------|
-| 树结构操控 | `TreeNode` | 读、写、搜索、重根、折叠 |
-| 全局样式 | `TreeStyle` | 树形布局、图例、比例尺 |
-| 节点样式 | `NodeStyle` | 节点颜色、形状、大小 |
-| 注释面板 | `TextFace`, `AttrFace`, `ImgFace` | 文本、属性、图像标注 |
-| 序列特征 | `SeqMotifFace`, `SequenceFace` | 结构域、motif 可视化 |
-| 树比较 | `Tree.compare()`, `robinson_foulds()` | 拓扑差异量化 |
+| Module | Core class/method | Purpose |
+|--------|-------------------|---------|
+| Tree manipulation | `TreeNode` | read, write, search, reroot, collapse |
+| Global style | `TreeStyle` | tree layout, legend, scale bar |
+| Node style | `NodeStyle` | node color, shape, size |
+| Annotation panels | `TextFace`, `AttrFace`, `ImgFace` | text, attribute, image annotation |
+| Sequence features | `SeqMotifFace`, `SequenceFace` | domain, motif visualization |
+| Tree comparison | `Tree.compare()`, `robinson_foulds()` | topology difference quantification |
 
-**核心场景：**
-- 大型水生生物系统发育树的可视化（100+ 分类单元）
-- 按分类学（门/纲/目）着色
-- 生态特征注释（栖息地、盐度耐受性、水深分布）
-- 出版级图形导出（PDF / SVG / PNG，300+ dpi）
-- 多棵树的拓扑比较
+**Core scenarios:**
+- Visualization of large aquatic phylogenetic trees (100+ taxa)
+- Coloring by taxonomy (phylum/class/order)
+- Ecological trait annotation (habitat, salinity tolerance, depth distribution)
+- Publication-grade figure export (PDF / SVG / PNG, 300+ dpi)
+- Topology comparison of multiple trees
 
 ## When to Use
 
-- 需要将系统发育树渲染为出版质量的图形
-- 对树节点按分类群或生态特征着色注释
-- 在树上添加多列注释面板（热图、条形图、文本标签）
-- 比较多棵树的拓扑差异（Robinson-Foulds 距离）
-- 从 Newick / Nexus / ETE 格式读取并操控树结构
+- Rendering phylogenetic trees as publication-quality figures
+- Coloring and annotating tree nodes by taxonomic group or ecological trait
+- Adding multi-column annotation panels to trees (heatmaps, bar charts, text labels)
+- Comparing topology differences across trees (Robinson-Foulds distance)
+- Reading and manipulating tree structures from Newick / Nexus / ETE formats
 
-**不适用于：**
-- 建树本身（使用 `phylogenetics` skill 调用 IQ-TREE/RAxML/MrBayes）
-- 序列比对和分子条形码分析（使用 `biopython` / `phylogenetics`）
-- Alpha/Beta 多样性统计检验（使用 `scikit-bio` skill）
-- 交互式 Web 可视化（考虑 ETE 的 webplugin 或 iTOL）
+**Not suitable for:**
+- Tree building itself (use the `phylogenetics` skill to call IQ-TREE/RAxML/MrBayes)
+- Sequence alignment and molecular barcoding (use `biopython` / `phylogenetics`)
+- Alpha/Beta diversity statistical tests (use the `scikit-bio` skill)
+- Interactive web visualization (consider ETE webplugin or iTOL)
 
 ## Installation
 
@@ -70,14 +71,14 @@ sudo yum install xorg-x11-server-Xvfb
 # macOS 无额外依赖，PyQt5 通过 pip 自动安装 Qt
 ```
 
-**注意事项：**
-- ETE3 的 `.render()` 在无 GUI 的服务器上需要 `xvfb-run` 包装
-- PyQt5 与某些 conda 环境可能冲突，优先用 pip 安装
-- `.show()` 方法需要桌面环境，服务器上使用 `.render()` 导出文件
+**Notes:**
+- ETE3 `.render()` needs an `xvfb-run` wrapper on GUI-less servers
+- PyQt5 can conflict with some conda environments; prefer pip installation
+- `.show()` needs a desktop environment; use `.render()` to export files on servers
 
 ## Workflow
 
-### 基础：加载树并查看
+### Basics: loading and inspecting a tree
 
 ```python
 from ete3 import Tree
@@ -97,7 +98,7 @@ node = t.search_nodes(name="Penaeus_monodon")[0]
 print(f"节点到根的距离: {node.get_distance(t):.4f}")
 ```
 
-### 按分类学着色
+### Coloring by taxonomy
 
 ```python
 from ete3 import Tree, NodeStyle, TreeStyle, TextFace, AttrFace
@@ -139,7 +140,7 @@ for leaf in t.get_leaves():
     leaf.set_style(style)
 ```
 
-### 生态特征注释（多列面板）
+### Ecological trait annotation (multi-column panels)
 
 ```python
 from ete3 import Tree, NodeStyle, TreeStyle, TextFace, AttrFace, faces
@@ -192,7 +193,7 @@ for leaf in t.get_leaves():
     leaf.add_face(depth_face, column=2, position="aligned")
 ```
 
-### 树的全局样式与导出
+### Global tree style and export
 
 ```python
 from ete3 import TreeStyle
@@ -232,7 +233,7 @@ t.render("phylogeny_aquatic.svg", w=297, units="mm", tree_style=ts)
 t.render("phylogeny_aquatic.png", w=3000, units="px", tree_style=ts, dpi=300)
 ```
 
-### 树的拓扑比较
+### Tree topology comparison
 
 ```python
 from ete3 import Tree
@@ -254,7 +255,7 @@ print(f"仅 ML 树: {rf_result['source_edges_not_in_ref']}")
 print(f"仅 BI 树: {rf_result['ref_edges_not_in_source']}")
 ```
 
-### 无头服务器渲染
+### Headless server rendering
 
 ```python
 # 在无 GUI 的 HPC/服务器上，使用 xvfb-run 包装
@@ -275,23 +276,32 @@ t.render("output.png", w=2000, units="px", tree_style=ts, dpi=300)
 
 ## Common Pitfalls
 
-1. **format 参数选错** → IQ-TREE 输出用 `format=1`（含内部节点名和分支长度），Nexus 用 `format=0`，纯 Newick 无节点名用 `format=0`
-2. **服务器无 X11 导致 render 崩溃** → 设置 `QT_QPA_PLATFORM=offscreen` 或使用 `xvfb-run`
-3. **100+ taxa 的树标签重叠** → 增大图片宽度（`w=5000+`）、减小 `fsize`、或切换圆形布局 `ts.mode="c"`
-4. **颜色编码后图例缺失** → 手动用 `ts.legend.add_face()` 添加图例，不会自动生成
-5. **add_face 的 column 参数从 0 开始** → 多列注释面板中 column=0 是最靠近叶节点的列
-6. **PyQt5 与 conda 环境冲突** → 若 conda 安装失败，用 `pip install PyQt5` 并确保与 ete3 在同一环境
-7. **render 的 units 参数** → `"px"` 表示像素，`"mm"` / `"in"` 表示物理尺寸，混用会导致输出尺寸异常
-8. **bootstrap 值显示为百分数 vs 小数** → IQ-TREE 输出 0-100 范围，MrBayes 输出 0-1 范围，渲染前统一转换
+1. **Wrong format parameter** → IQ-TREE output uses `format=1` (with internal
+   node names and branch lengths), Nexus uses `format=0`, plain Newick without
+   node names uses `format=0`
+2. **render crashes on servers without X11** → set `QT_QPA_PLATFORM=offscreen`
+   or use `xvfb-run`
+3. **Label overlap on 100+ taxa trees** → increase image width (`w=5000+`),
+   decrease `fsize`, or switch to circular layout `ts.mode="c"`
+4. **Missing legend after color coding** → add it manually with
+   `ts.legend.add_face()`; it is not auto-generated
+5. **add_face column is 0-based** → in multi-column annotation panels,
+   column=0 is the column closest to the leaves
+6. **PyQt5 conflicts with conda environments** → if conda installation fails,
+   use `pip install PyQt5` and keep it in the same environment as ete3
+7. **render units parameter** → `"px"` means pixels; `"mm"` / `"in"` mean
+   physical sizes; mixing them produces abnormal output sizes
+8. **Bootstrap values as percentages vs decimals** → IQ-TREE outputs the 0-100
+   range, MrBayes outputs 0-1; unify the conversion before rendering
 
 ## Verification Checklist
 
-- [ ] 树文件可被 `Tree()` 正常加载，无解析错误
-- [ ] 终端节点数与原始 FASTA 序列数一致
-- [ ] 分类学着色覆盖所有叶节点（未知类群有灰色兜底）
-- [ ] 生态注释面板列数与数据字段数匹配
-- [ ] 导出文件（PDF/SVG/PNG）可正常打开且无截断
-- [ ] PDF 为矢量格式（放大不失真）
-- [ ] 分辨率 ≥ 300 dpi（期刊要求）
-- [ ] 树比较的 RF 距离在合理范围（0=完全一致，1=完全不同）
-- [ ] 无头服务器渲染已通过 `QT_QPA_PLATFORM=offscreen` 验证
+- [ ] Tree file loads with `Tree()` without parse errors
+- [ ] Terminal node count matches the original FASTA sequence count
+- [ ] Taxonomic coloring covers all leaf nodes (unknown groups have a gray fallback)
+- [ ] Ecological annotation panel column count matches the data field count
+- [ ] Exported files (PDF/SVG/PNG) open normally without truncation
+- [ ] PDF is vector format (no loss when zooming)
+- [ ] Resolution >= 300 dpi (journal requirement)
+- [ ] RF distance of tree comparison within a reasonable range (0=identical, 1=completely different)
+- [ ] Headless server rendering verified with `QT_QPA_PLATFORM=offscreen`

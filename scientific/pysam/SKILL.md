@@ -6,7 +6,7 @@ description: >
   region extraction via the pysam htslib wrapper. Critical for non-model aquatic species
   with de novo assembled genomes and high heterozygosity.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -14,35 +14,40 @@ metadata:
     related_skills: [biopython, pydeseq2, bulk-rnaseq, variant-calling, population-genetics, population-genomics-pipeline]
 ---
 
-# pysam: 高通量测序数据的比对文件与变异文件处理
+# pysam: Alignment & Variant File Processing for High-Throughput Sequencing
 
 ## Overview
 
-pysam 是 htslib 的 Python 封装，提供了对 SAM/BAM/CRAM 比对文件和 VCF/BCF 变异文件
-的高效读写接口。它支持索引查询、区域提取、read counting、覆盖度计算、pileup 分析
-以及变异位点过滤等操作，是 Python 生物信息学流程中处理二代测序数据的核心工具。
+pysam is the Python wrapper of htslib, providing efficient read/write interfaces
+for SAM/BAM/CRAM alignment files and VCF/BCF variant files. It supports indexed
+queries, region extraction, read counting, coverage computation, pileup analysis,
+and variant site filtering — the core tool for processing NGS data in Python
+bioinformatics pipelines.
 
-在水产非模式生物研究中，pysam 的应用场景尤为突出：许多水产物种（如对虾、牡蛎、
-海参）缺乏高质量参考基因组，研究者通常依赖 de novo 组装的基因组或转录组作为参考。
-这些参考序列的 contig 命名、染色体结构和注释水平与模式生物差异很大。此外，水产
-物种普遍具有**高杂合度**（如太平洋牡蛎杂合度可达 4-5%），这给变异检测和 read
-counting 带来额外挑战。pysam 灵活的 API 能够很好地适应这些非标准场景。
+pysam is especially prominent in aquatic non-model organism research: many
+aquatic species (e.g. shrimp, oyster, sea cucumber) lack high-quality reference
+genomes, and researchers typically rely on de novo assembled genomes or
+transcriptomes as references. The contig naming, chromosome structure, and
+annotation level of these references differ greatly from model organisms.
+Moreover, aquatic species generally have **high heterozygosity** (e.g. Pacific
+oyster up to 4-5%), adding challenges to variant detection and read counting.
+pysam's flexible API adapts well to these non-standard scenarios.
 
 ## When to Use
 
-- 需要读取、过滤或统计 BAM/CRAM/SAM 比对文件中的 reads
-- 需要按基因/区域计算测序覆盖度（coverage / depth）
-- 需要从 BAM 中进行 read counting（为差异表达分析准备 count 矩阵）
-- 需要执行 pileup 分析，获取每个位点的碱基组成和变异信息
-- 需要读取、过滤或统计 VCF/BCF 变异文件
-- 需要对 de novo 组装的参考序列进行比对质量评估
-- 需要提取特定基因组区域（如候选基因区间）的比对信息
+- Reading, filtering, or counting reads in BAM/CRAM/SAM alignment files
+- Computing sequencing coverage/depth per gene or region
+- Read counting from BAM (preparing count matrices for DE analysis)
+- Pileup analysis to obtain per-position base composition and variant information
+- Reading, filtering, or counting VCF/BCF variant files
+- Assessing alignment quality against de novo assembled references
+- Extracting alignment information for specific genomic regions (e.g. candidate gene intervals)
 
-**不适用于：**
-- 序列比对本身（使用 HISAT2 / STAR / BWA-MEM2 等工具）
-- 变异检测流程（使用 GATK / bcftools / FreeBayes）
-- 原始 FastQ 质控（使用 fastp / FastQC）
-- 差异表达分析（使用 pydeseq2）
+**Not suitable for:**
+- Sequence alignment itself (use HISAT2 / STAR / BWA-MEM2)
+- Variant calling workflows (use GATK / bcftools / FreeBayes)
+- Raw FastQ QC (use fastp / FastQC)
+- Differential expression analysis (use pydeseq2)
 
 ## Installation
 
@@ -69,7 +74,7 @@ conda install -c bioconda samtools
 
 ## Workflow
 
-### Step 1. BAM 文件打开与基本统计
+### Step 1. Opening BAM files and basic statistics
 
 ```python
 import pysam
@@ -92,7 +97,7 @@ for i, name in enumerate(bam.references):
 bam.close()
 ```
 
-### Step 2. 按区域提取 reads
+### Step 2. Region-based read extraction
 
 ```python
 import pysam
@@ -116,7 +121,7 @@ print(f"正链: {forward}, 负链: {reverse}")
 bam.close()
 ```
 
-### Step 3. 覆盖度（Coverage / Depth）计算
+### Step 3. Coverage / Depth computation
 
 ```python
 import pysam
@@ -156,7 +161,7 @@ print(f"Contig 平均深度: {avg:.1f}x")
 bam.close()
 ```
 
-### Step 4. Read Counting（为差异表达分析准备 count 矩阵）
+### Step 4. Read Counting (preparing count matrices for DE analysis)
 
 ```python
 import pysam
@@ -197,7 +202,7 @@ print(count_df.describe())
 bam.close()
 ```
 
-### Step 5. VCF 变异文件处理
+### Step 5. VCF variant file processing
 
 ```python
 import pysam
@@ -256,7 +261,7 @@ print(f"纯合: {hom_count} ({hom_count/len(filtered_variants):.1%})")
 vcf.close()
 ```
 
-### Step 6. 多样本 count 矩阵构建（RNA-seq 场景）
+### Step 6. Multi-sample count matrix construction (RNA-seq scenario)
 
 ```python
 import pysam
@@ -304,7 +309,7 @@ count_matrix.to_csv("expression_raw_matrix.csv")
 print(f"矩阵维度: {count_matrix.shape[0]} 基因 x {count_matrix.shape[1]} 样本")
 ```
 
-### Step 7. Pileup 分析（位点级别碱基统计）
+### Step 7. Pileup analysis (per-position base statistics)
 
 ```python
 import pysam
@@ -336,34 +341,38 @@ bam.close()
 
 ## Common Pitfalls
 
-1. **BAM 文件缺少索引 (.bai)** → 使用 `pysam.index("file.bam")` 或
-   `samtools index file.bam` 创建索引。`fetch()` 和 `count_coverage()` 都要求索引存在。
+1. **BAM file missing index (.bai)** → create the index with
+   `pysam.index("file.bam")` or `samtools index file.bam`. Both `fetch()` and
+   `count_coverage()` require an index.
 
-2. **de novo 组装 contig 名称含特殊字符** → contig 名中可能含 `|`、`:` 等字符，
-   在 `fetch()` 调用时导致解析错误。预处理时将特殊字符替换为下划线。
+2. **Special characters in de novo contig names** → contig names may contain
+   `|`, `:` and other characters that break `fetch()` parsing. Replace special
+   characters with underscores during preprocessing.
 
-3. **高杂合度导致 mapping quality 偏低** → 水产物种（如牡蛎、对虾）杂合度高，
-   reads 在高度相似的同源区域 mapping quality 会降低。不要将 MQ 阈值设得过高
-   （推荐 10-20 而非 30）。
+3. **High heterozygosity lowers mapping quality** → aquatic species (e.g.
+   oyster, shrimp) have high heterozygosity; reads in highly similar homologous
+   regions get lower mapping quality. Do not set the MQ threshold too high
+   (10-20 recommended instead of 30).
 
-4. **pileup 在大区域上极慢** → `pileup()` 逐列遍历，对全基因组不现实。
-   大区域覆盖度统计使用 `count_coverage()` 或 `samtools depth`。
+4. **pileup extremely slow on large regions** → `pileup()` walks column by
+   column and is impractical genome-wide. Use `count_coverage()` or
+   `samtools depth` for large-region coverage statistics.
 
-5. **VCF 中 record.alts 可能为 None** → 访问 `record.alts[0]` 前先检查是否为 None
-   或空元组，否则 IndexError。
+5. **record.alts may be None in VCF** → check for None or an empty tuple before
+   accessing `record.alts[0]`, otherwise IndexError.
 
-6. **read counting 时重复计数** → 一个 read 如果跨越多个基因区间会被多次计数。
-   使用 `featureCounts` 或 `htseq-count` 处理 overlap 问题；pysam 简单计数适合
-   非重叠基因区间。
+6. **Duplicate counting in read counting** → a read spanning multiple gene
+   intervals is counted multiple times. Use `featureCounts` or `htseq-count` for
+   overlap handling; simple pysam counting suits non-overlapping gene intervals.
 
-7. **CRAM 文件需要参考序列** → 打开 CRAM 文件时需指定 `reference_filename` 参数，
-   否则无法解码。
+7. **CRAM files need the reference sequence** → specify `reference_filename`
+   when opening CRAM files, otherwise decoding fails.
 
 ## Verification Checklist
 
-- [ ] BAM 文件已有索引文件（.bai），`pysam.AlignmentFile` 可正常打开
-- [ ] 过滤条件（mapping quality、secondary/supplementary/duplicate）已正确设置
-- [ ] count 矩阵中所有值为**整数**（非浮点），可直接用于 PyDESeq2
-- [ ] VCF 过滤后的变异位点数量合理（检查杂合/纯合比例）
-- [ ] 覆盖度计算结果与 `samtools depth` 交叉验证一致
-- [ ] de novo contig 名称不含 `fetch()` 无法解析的特殊字符
+- [ ] BAM file indexed (.bai) and `pysam.AlignmentFile` opens normally
+- [ ] Filter conditions (mapping quality, secondary/supplementary/duplicate) set correctly
+- [ ] All values in the count matrix are **integers** (not floats), usable directly by PyDESeq2
+- [ ] Variant site count after VCF filtering reasonable (check het/hom ratio)
+- [ ] Coverage results cross-validated against `samtools depth`
+- [ ] de novo contig names contain no special characters that `fetch()` cannot parse

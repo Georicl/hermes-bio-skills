@@ -6,7 +6,7 @@ description: >
   sequence alignment, GC content, and codon usage. Especially useful for annotating
   non-model aquatic organisms by searching homologs in zebrafish/medaka databases.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -14,33 +14,36 @@ metadata:
     related_skills: [pysam, phylogenetics, bulk-rnaseq, scikit-bio, comparative-genomics, metagenomics, busco-assessment, sequence-alignment, mitogenome-assembly]
 ---
 
-# BioPython: 生物序列数据处理与同源搜索
+# BioPython: Biological Sequence Processing & Homology Search
 
 ## Overview
 
-BioPython 是 Python 生态中最成熟的生物信息学基础库，提供序列读写（SeqIO）、
-NCBI 数据库检索（Entrez）、同源比对（BLAST）、多序列比对（Align）以及序列特征
-计算（GC 含量、密码子使用偏好）等核心功能。
+BioPython is the most mature foundational bioinformatics library in the Python
+ecosystem, providing sequence I/O (SeqIO), NCBI database queries (Entrez),
+homology alignment (BLAST), multiple sequence alignment (Align), and sequence
+feature computation (GC content, codon usage preference).
 
-在水产非模式生物研究中，BioPython 承担关键的"桥梁"角色：当目标物种缺乏参考基因组
-或标准基因注释时，可通过 BLAST 将 de novo 组装的转录本与斑马鱼（Danio rerio）、
-青鳉（Oryzias latipes）等近缘模式生物的蛋白质/核酸数据库进行同源比对，实现基因
-功能注释的初步推断。
+In aquatic non-model organism research, BioPython plays a critical "bridge"
+role: when the target species lacks a reference genome or standard gene
+annotations, BLAST can align de novo assembled transcripts against the
+protein/nucleotide databases of closely related model organisms such as
+zebrafish (Danio rerio) and medaka (Oryzias latipes), enabling preliminary
+inference of gene function.
 
 ## When to Use
 
-- 需要解析、转换或过滤 FASTA / FastQ / GenBank / GFF 格式的序列文件
-- 需要通过 NCBI Entrez 批量下载序列或检索物种分类信息
-- 需要对非模式水产物种的转录本进行 BLAST 同源搜索（本地或远程）
-- 需要计算序列的 GC 含量、分子量、密码子使用频率等基本特征
-- 需要进行双序列或多序列比对（pairwise / MSA）
-- 需要将 GFF 注释与 FASTA 序列联合分析，提取 CDS 区域
+- Parsing, converting, or filtering FASTA / FastQ / GenBank / GFF sequence files
+- Batch-downloading sequences or retrieving species taxonomy via NCBI Entrez
+- BLAST homology searches for transcripts of non-model aquatic species (local or remote)
+- Computing basic features such as GC content, molecular weight, codon usage frequency
+- Pairwise or multiple sequence alignment (pairwise / MSA)
+- Joint GFF + FASTA analysis to extract CDS regions
 
-**不适用于：**
-- 高通量测序数据的比对与变异检测（使用 pysam）
-- 差异表达分析（使用 pydeseq2）
-- 系统发育树构建（使用 phylogenetics / scikit-bio）
-- 蛋白质结构预测（需要 AlphaFold / PyMOL 等专用工具）
+**Not suitable for:**
+- Alignment and variant detection of high-throughput sequencing data (use pysam)
+- Differential expression analysis (use pydeseq2)
+- Phylogenetic tree building (use phylogenetics / scikit-bio)
+- Protein structure prediction (needs dedicated tools such as AlphaFold / PyMOL)
 
 ## Installation
 
@@ -55,7 +58,7 @@ conda install -c conda-forge -c bioconda biopython
 python -c "import Bio; print(Bio.__version__)"
 ```
 
-如需使用本地 BLAST，还需安装 NCBI BLAST+ 命令行工具：
+For local BLAST, also install the NCBI BLAST+ command-line tools:
 
 ```bash
 # macOS
@@ -70,9 +73,9 @@ conda install -c bioconda blast
 
 ## Workflow
 
-### Step 1. 序列读写（SeqIO）
+### Step 1. Sequence I/O (SeqIO)
 
-SeqIO 是 BioPython 的序列 I/O 核心接口，支持 20+ 种格式。
+SeqIO is BioPython's core sequence I/O interface, supporting 20+ formats.
 
 ```python
 from Bio import SeqIO
@@ -100,9 +103,9 @@ from Bio import SeqFeature
 # 注意：GFF 解析推荐使用 gffutils 库辅助，BioPython 原生支持有限
 ```
 
-### Step 2. NCBI Entrez 数据库检索
+### Step 2. NCBI Entrez database queries
 
-通过 Entrez 接口查询 NCBI 的核苷酸、蛋白质、分类学等数据库。
+Query NCBI nucleotide, protein, and taxonomy databases via the Entrez interface.
 
 ```python
 from Bio import Entrez
@@ -148,9 +151,10 @@ if tax_results["IdList"]:
         print(f"  {lineage['Rank']}: {lineage['ScientificName']}")
 ```
 
-### Step 3. BLAST 同源搜索
+### Step 3. BLAST homology search
 
-对非模式水产物种的序列进行同源比对，是功能注释的核心步骤。
+Homology alignment of sequences from non-model aquatic species — the core step
+of functional annotation.
 
 ```python
 from Bio.Blast import NCBIWWW, NCBIXML
@@ -202,7 +206,7 @@ stdout, stderr = blastx_cmd()
 print("本地 BLAST 完成")
 ```
 
-### Step 4. 序列比对（Align）
+### Step 4. Sequence alignment (Align)
 
 ```python
 from Bio import Align
@@ -223,7 +227,7 @@ print(f"比对得分: {best.score}")
 print(best)
 ```
 
-### Step 5. 序列特征计算（SeqUtils）
+### Step 5. Sequence feature computation (SeqUtils)
 
 ```python
 from Bio.SeqUtils import gc_fraction, molecular_weight
@@ -255,7 +259,7 @@ for codon, freq in list(usage.items())[:5]:
     print(f"  {codon}: {freq:.3f}")
 ```
 
-### Step 6. 同源注释流程
+### Step 6. Homology annotation workflow
 
 ```python
 from Bio import SeqIO, Entrez
@@ -312,29 +316,34 @@ print("注释完成，结果保存至 shrimp_annotation.tsv")
 
 ## Common Pitfalls
 
-1. **Entrez 请求被限流** → 必须设置 `Entrez.email`；无 API key 时限每秒 3 次请求，
-   添加 `Entrez.api_key` 可提升至每秒 10 次。批量操作使用 `epost` + `efetch` 组合。
+1. **Entrez request throttling** → `Entrez.email` must be set; without an API
+   key the limit is 3 requests/second, with `Entrez.api_key` up to 10/second.
+   Use the `epost` + `efetch` combination for batch operations.
 
-2. **SeqIO 解析大文件内存溢出** → 对大型 FastQ 文件（> 1 GB），使用迭代器逐条处理
-   `for record in SeqIO.parse(...)` 而非 `list(SeqIO.parse(...))`。
+2. **SeqIO memory overflow on large files** → for large FastQ files (> 1 GB),
+   iterate record by record with `for record in SeqIO.parse(...)` instead of
+   `list(SeqIO.parse(...))`.
 
-3. **远程 BLAST 超时或返回空结果** → 序列太短（< 30 bp）时 BLAST 可能无结果；
-   批量分析务必使用本地 BLAST+，远程仅用于验证。
+3. **Remote BLAST timeout or empty results** → sequences shorter than 30 bp may
+   return nothing; always use local BLAST+ for batch analysis and remote only
+   for validation.
 
-4. **BLAST outfmt=6 缺少列名** → `outfmt 6` 输出不含表头，需手动指定列名或用
-   `outfmt "6 std stitle"` 等带自定义列名的格式。
+4. **BLAST outfmt=6 lacks column names** → `outfmt 6` output has no header;
+   specify column names manually or use custom formats like `outfmt "6 std stitle"`.
 
-5. **SeqRecord 的 id 与 description 混淆** → `record.id` 取 `>` 后第一个空格前的内容，
-   `record.description` 取整行。如果 FASTA header 含空格，解析可能不符合预期。
+5. **SeqRecord id vs description confusion** → `record.id` takes the content
+   before the first space after `>`, while `record.description` takes the whole
+   line. Parsing may differ from expectation if FASTA headers contain spaces.
 
-6. **GenBank 文件中 feature 坐标是 0-based** → BioPython 中 GenBank feature 的
-   location 使用 Python 切片惯例（0-based, half-open），而 GenBank 原文是 1-based。
+6. **GenBank feature coordinates are 0-based** → in BioPython, GenBank feature
+   locations follow Python slicing conventions (0-based, half-open), while the
+   GenBank source text is 1-based.
 
 ## Verification Checklist
 
-- [ ] BioPython 版本 >= 1.80（`python -c "import Bio; print(Bio.__version__)"`）
-- [ ] `Entrez.email` 已设置（否则 NCBI 会拒绝请求）
-- [ ] 大型序列文件使用迭代器模式处理，未一次性加载到内存
-- [ ] 本地 BLAST 数据库已正确构建（`blastdbcmd -info` 验证）
-- [ ] BLAST 结果文件的列数与 `outfmt` 定义一致
-- [ ] SeqIO 写入后重新读取验证序列数量和长度正确
+- [ ] BioPython version >= 1.80 (`python -c "import Bio; print(Bio.__version__)"`)
+- [ ] `Entrez.email` set (NCBI rejects requests otherwise)
+- [ ] Large sequence files processed in iterator mode, not loaded fully into memory
+- [ ] Local BLAST database built correctly (verified with `blastdbcmd -info`)
+- [ ] BLAST result column count consistent with the `outfmt` definition
+- [ ] SeqIO output re-read to verify sequence count and lengths

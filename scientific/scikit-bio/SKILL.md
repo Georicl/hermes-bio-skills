@@ -7,7 +7,7 @@ description: >
   and hypothesis testing (PERMANOVA, ANOSIM, Mantel). Covers aquatic microbiome
   (gut, water, biofilm), eDNA community analysis, and habitat gradient studies.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,38 +19,40 @@ metadata:
 
 ## Overview
 
-scikit-bio 提供生态学多样性分析的完整工具链，适用于生物群落的 Alpha/Beta 多样性计算、排序和统计检验。
+scikit-bio provides a complete toolchain for ecological diversity analysis:
+Alpha/Beta diversity computation, ordination, and statistical testing of
+biological communities.
 
-| 分析类型 | 方法 | 核心函数 |
-|---------|------|---------|
-| Alpha 多样性 | Shannon, Simpson, Chao1, Faith's PD | `skbio.diversity.alpha_diversity()` |
-| Beta 多样性 | Bray-Curtis, UniFrac, Jaccard | `skbio.diversity.beta_diversity()` |
-| 排序 | PCoA, NMDS | `skbio.stats.ordination.pcoa()` / `skbio.stats.ordination.nmds()` |
-| 统计检验 | PERMANOVA, ANOSIM, Mantel | `skbio.stats.distance.permanova()` 等 |
-| 序列处理 | 比对、DistanceMatrix | `skbio.alignment`, `skbio.DistanceMatrix` |
+| Analysis type | Methods | Core functions |
+|---------------|---------|----------------|
+| Alpha diversity | Shannon, Simpson, Chao1, Faith's PD | `skbio.diversity.alpha_diversity()` |
+| Beta diversity | Bray-Curtis, UniFrac, Jaccard | `skbio.diversity.beta_diversity()` |
+| Ordination | PCoA, NMDS | `skbio.stats.ordination.pcoa()` / `skbio.stats.ordination.nmds()` |
+| Statistical tests | PERMANOVA, ANOSIM, Mantel | `skbio.stats.distance.permanova()` etc. |
+| Sequence processing | Alignment, DistanceMatrix | `skbio.alignment`, `skbio.DistanceMatrix` |
 
-**核心场景：**
-- 水生微生物组分析（肠道、水柱、生物膜）
-- eDNA 群落组成分析
-- Beta 多样性的栖息地梯度比较（淡水 vs 海水、水深梯度）
-- 季节性变化分析
-- 环境因子与群落结构的相关性（Mantel test）
+**Core scenarios:**
+- Aquatic microbiome analysis (gut, water column, biofilm)
+- eDNA community composition analysis
+- Beta diversity comparison along habitat gradients (freshwater vs seawater, depth gradients)
+- Seasonal variation analysis
+- Correlation between environmental factors and community structure (Mantel test)
 
 ## When to Use
 
-- 需要对水生生物群落进行 Alpha/Beta 多样性计算
-- 基于 OTU/ASV 丰度表计算群落距离矩阵
-- 使用 PCoA / NMDS 进行群落结构的降维可视化
-- 用 PERMANOVA / ANOSIM 检验不同栖息地的群落差异显著性
-- 用 Mantel test 分析群落距离与地理/环境距离的相关性
-- 需要 Faith's Phylogenetic Diversity（需要系统发育树输入）
+- Alpha/Beta diversity computation for aquatic biological communities
+- Computing community distance matrices from OTU/ASV abundance tables
+- Dimensionality reduction visualization of community structure with PCoA / NMDS
+- Testing community difference significance across habitats with PERMANOVA / ANOSIM
+- Analyzing the correlation between community distance and geographic/environmental distance with the Mantel test
+- Faith's Phylogenetic Diversity (requires a phylogenetic tree input)
 
-**不适用于：**
-- 系统发育树构建（使用 `phylogenetics` skill）
-- 树的可视化与注释（使用 `etetoolkit` skill）
-- 序列质控和 OTU 聚类上游流程（使用 QIIME2 / DADA2）
-- 大规模基因组变异分析（使用 `biopython` / `pysam`）
-- 需要交互式仪表盘展示（使用 `polars` + `seaborn` 组合）
+**Not suitable for:**
+- Phylogenetic tree building (use the `phylogenetics` skill)
+- Tree visualization and annotation (use the `etetoolkit` skill)
+- Upstream sequence QC and OTU clustering (use QIIME2 / DADA2)
+- Large-scale genomic variation analysis (use `biopython` / `pysam`)
+- Interactive dashboards (use `polars` + `seaborn`)
 
 ## Installation
 
@@ -68,14 +70,14 @@ pip install polars
 pip install scipy
 ```
 
-**注意事项：**
-- scikit-bio 要求 NumPy >= 1.17，建议用最新稳定版
-- Faith's PD 计算需要 Newick 格式的系统发育树
-- 大型 OTU 表（>10,000 features）建议先用 polars 做预过滤
+**Notes:**
+- scikit-bio requires NumPy >= 1.17; use the latest stable version
+- Faith's PD requires a Newick-format phylogenetic tree
+- For large OTU tables (>10,000 features), pre-filter with polars first
 
 ## Workflow
 
-### Step 1: 数据准备
+### Step 1: Data preparation
 
 ```python
 import numpy as np
@@ -103,7 +105,7 @@ otu_table = otu_table.loc[common_samples]
 metadata = metadata.loc[common_samples]
 ```
 
-### Step 2: Alpha 多样性
+### Step 2: Alpha diversity
 
 ```python
 from skbio.diversity import alpha_diversity
@@ -146,7 +148,7 @@ for habitat in metadata["habitat"].unique():
     print(f"{habitat}: mean Shannon = {subset.mean():.3f} (n={len(subset)})")
 ```
 
-### Step 3: Beta 多样性
+### Step 3: Beta diversity
 
 ```python
 from skbio.diversity import beta_diversity
@@ -186,7 +188,7 @@ jaccard_dm = beta_diversity(
 )
 ```
 
-### Step 4: 统计检验（PERMANOVA / ANOSIM）
+### Step 4: Statistical tests (PERMANOVA / ANOSIM)
 
 ```python
 from skbio.stats.distance import permanova, anosim
@@ -220,7 +222,7 @@ interaction_perm = permanova(
 print(f"\n栖息地x季节交互: p={interaction_perm['p-value']:.4f}")
 ```
 
-### Step 5: 排序（PCoA / NMDS）
+### Step 5: Ordination (PCoA / NMDS)
 
 ```python
 from skbio.stats.ordination import pcoa
@@ -271,7 +273,7 @@ print(f"NMDS stress: {nmds_result.stress:.4f}")
 # stress < 0.1 优秀，< 0.2 可接受，> 0.2 需谨慎解读
 ```
 
-### Step 6: Mantel Test（环境-群落相关性）
+### Step 6: Mantel Test (environment-community correlation)
 
 ```python
 from skbio.stats.distance import mantel, DistanceMatrix
@@ -302,7 +304,7 @@ env_dm = DistanceMatrix(env_dist, ids=sample_ids)
 # 或使用 vegan R 包做 partial Mantel test
 ```
 
-### 季节性变化的 Beta 多样性可视化
+### Beta diversity visualization across seasons
 
 ```python
 import matplotlib.pyplot as plt
@@ -343,23 +345,34 @@ plt.close()
 
 ## Common Pitfalls
 
-1. **未做 rarefaction 直接比较 Alpha 多样性** → 不同测序深度的样本需先做等深度抽样（rarefaction），否则 Shannon/Chao1 不可比
-2. **Bray-Curtis vs UniFrac 选择错误** → Bray-Curtis 不考虑系统发育关系；若需要进化信息，用 weighted/unweighted UniFrac
-3. **PERMANOVA 的样本量过小** → 每组 < 5 个样本时排列检验统计力不足，p 值不可靠
-4. **NMDS stress > 0.2** → 二维排序不能忠实反映高维结构，考虑三维或改用 PCoA
-5. **Mantel test 的空间自相关** → 地理邻近的样本群落相似可能仅因空间自相关，需做 partial Mantel 控制空间效应
-6. **OTU 表中含大量零值** → 稀疏矩阵导致 Bray-Curtis 偏向，考虑过滤低丰度 OTU（至少出现在 2 个样本中）
-7. **距离矩阵与元数据样本顺序不一致** → 必须用 `common_samples` 对齐后再计算
-8. **Faith's PD 树与 OTU 表不匹配** → `otu_ids` 参数必须与树的 tip 标签完全一致
+1. **Comparing Alpha diversity without rarefaction** → samples with different
+   sequencing depths need equal-depth subsampling (rarefaction) first,
+   otherwise Shannon/Chao1 are not comparable
+2. **Wrong choice between Bray-Curtis and UniFrac** → Bray-Curtis ignores
+   phylogenetic relationships; use weighted/unweighted UniFrac when evolutionary
+   information is needed
+3. **PERMANOVA with too-small sample sizes** → permutation tests lack power with
+   < 5 samples per group and p-values become unreliable
+4. **NMDS stress > 0.2** → 2D ordination cannot faithfully represent the
+   high-dimensional structure; consider 3D or switch to PCoA
+5. **Spatial autocorrelation in Mantel tests** → community similarity between
+   geographically close samples may only reflect spatial autocorrelation; use
+   partial Mantel to control spatial effects
+6. **Many zeros in the OTU table** → sparse matrices bias Bray-Curtis; consider
+   filtering low-abundance OTUs (present in at least 2 samples)
+7. **Sample order mismatch between distance matrix and metadata** → always align
+   with `common_samples` before computing
+8. **Faith's PD tree/OTU mismatch** → the `otu_ids` parameter must exactly match
+   the tree tip labels
 
 ## Verification Checklist
 
-- [ ] OTU 表与元数据的样本 ID 完全匹配（交集非空）
-- [ ] Alpha 多样性已计算且数值在合理范围（Shannon 通常 0-5）
-- [ ] Beta 多样性距离矩阵维度与样本数一致
-- [ ] PERMANOVA / ANOSIM 的排列次数 >= 999
-- [ ] PCoA 前两轴解释方差已记录
-- [ ] NMDS stress 值 < 0.2（若使用 NMDS）
-- [ ] Mantel test 的 p 值经过排列检验，非渐近 p
-- [ ] 图形输出 dpi >= 300，坐标轴标签完整
-- [ ] 季节/栖息地分组变量无缺失值
+- [ ] Sample IDs in OTU table and metadata match exactly (non-empty intersection)
+- [ ] Alpha diversity computed with values in a reasonable range (Shannon typically 0-5)
+- [ ] Beta diversity distance matrix dimensions match the sample count
+- [ ] PERMANOVA / ANOSIM permutations >= 999
+- [ ] Variance explained by the first two PCoA axes recorded
+- [ ] NMDS stress < 0.2 (if NMDS used)
+- [ ] Mantel test p-values permutation-based, not asymptotic
+- [ ] Figure output dpi >= 300 with complete axis labels
+- [ ] Season/habitat grouping variables have no missing values
