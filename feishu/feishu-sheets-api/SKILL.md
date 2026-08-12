@@ -5,7 +5,7 @@ description: >
   spreadsheet CRUD, sheet management, data read/write, cell styles, merge/split, rows/columns,
   filter, conditional formatting, float images, and data validation with verified parameter corrections.
 version: 1.0.0
-author: Hermes Agent
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -13,55 +13,60 @@ metadata:
     related_skills: [feishu-docx-api, feishu-bitable-api]
 ---
 
-# Feishu Sheets API — 电子表格完整操作指南
+# Feishu Sheets API — Complete Guide to Spreadsheets
 
 ## Overview
 
-飞书电子表格（类 Excel）的完整 API 操作技能。覆盖表格创建/获取/更新、工作表管理、数据读写（单范围/多范围/追加/前插/批量写入）、单元格样式、合并拆分、行列操作、筛选、条件格式、浮动图片。包含 18/28 已验证通过的 API 及 8 个已知参数问题的标注。
+Complete API operations for Feishu spreadsheets (Excel-like). Covers
+spreadsheet create/get/update, sheet management, data read/write (single
+range/multi-range/append/prepend/batch write), cell styles, merge/split,
+row/column operations, filters, conditional formatting, and floating images.
+Includes 18/28 verified APIs and annotations for 8 known parameter issues.
 
-核心价值：Agent 可据此技能完成电子表格从创建到数据填充、样式设置的全流程，并避开已知的 API 参数陷阱。
+Core value: the Agent can complete the full workflow from spreadsheet creation
+to data population and styling, avoiding known API parameter traps.
 
 ## When to Use
 
-- 用户要求创建飞书电子表格（类 Excel 表格）
-- 需要向电子表格写入/读取数据
-- 需要设置单元格样式、合并单元格
-- 需要管理工作表（增删改名）、行列（增删隐藏）
-- 需要设置条件格式或浮动图片
+- User needs to create a Feishu spreadsheet (Excel-like table)
+- Writing/reading data in spreadsheets
+- Setting cell styles and merging cells
+- Managing sheets (add/remove/rename) and rows/columns (add/remove/hide)
+- Setting conditional formatting or floating images
 
-**不适用于：**
-- 创建云文档（docx） → 使用 `feishu-docx-api`
-- 操作多维表格（Bitable） → 使用 `feishu-bitable-api`
-- 发送飞书消息 → 不在本技能范围
+**Not suitable for:**
+- Creating cloud documents (docx) → use `feishu-docx-api`
+- Operating multi-dimensional tables (Bitable) → use `feishu-bitable-api`
+- Sending Feishu messages → out of scope
 
-**安全约束：**
-- 不在代码中硬编码 `{app_id}` 和 `{app_secret}`，必须向用户索取
-- 数据写入为覆盖操作（PUT），操作前确认范围正确，避免覆盖已有数据
-- 单个文档数据操作只能串行，不可并发写入同一表格
+**Security constraints:**
+- Never hard-code `{app_id}` and `{app_secret}`; always request them from the user
+- Data writes are overwrite operations (PUT); confirm the range before writing to avoid overwriting existing data
+- Data operations on a single document are serial only; concurrent writes to one spreadsheet are not allowed
 
 ## Input
 
-| 参数 | 说明 | 必填 |
-|------|------|------|
-| `{app_id}` | 飞书应用 App ID | 是 |
-| `{app_secret}` | 飞书应用 App Secret | 是 |
-| `{spreadsheet_token}` | 电子表格 token（已有表格时，从 URL 获取） | 操作已有表格时需要 |
-| `{sheet_id}` | 工作表 ID（通过查询接口获取） | 数据操作时需要 |
-| `{range}` | 数据范围，格式 `{sheet_id}!A1:D10` | 读写数据时需要 |
-| `{values}` | 二维数组数据 | 写入时需要 |
+| Parameter | Description | Required |
+|-----------|-------------|----------|
+| `{app_id}` | Feishu app App ID | yes |
+| `{app_secret}` | Feishu app App Secret | yes |
+| `{spreadsheet_token}` | Spreadsheet token (from the URL for existing sheets) | for operating existing sheets |
+| `{sheet_id}` | Sheet ID (obtained via query API) | for data operations |
+| `{range}` | Data range, format `{sheet_id}!A1:D10` | for reading/writing data |
+| `{values}` | Two-dimensional data array | for writing |
 
 ## Output
 
-| 产出 | 说明 |
-|------|------|
-| `spreadsheet_token` | 电子表格唯一标识 |
-| `sheet_id` | 工作表 ID |
-| 电子表格 URL | 访问链接 |
-| 读取的 `values` | 二维数组格式的数据 |
+| Artifact | Description |
+|----------|-------------|
+| `spreadsheet_token` | Unique spreadsheet identifier |
+| `sheet_id` | Sheet ID |
+| Spreadsheet URL | Access link |
+| Read `values` | Two-dimensional array data |
 
 ## One-Shot Recipe
 
-### Token 初始化与通用 API 函数
+### Token initialization and generic API function
 
 ```python
 import json, urllib.request, io
@@ -88,30 +93,30 @@ def api(method, path, body=None):
         return {'code': e.code, 'msg': json.loads(e.read()).get('msg', '')}
 ```
 
-### 基础概念
+### Basic concepts
 
-- **spreadsheetToken (`st`)**：电子表格唯一标识，从 URL `https://xxx.feishu.cn/sheets/{token}` 获取
-- **sheetId (`sid`)**：工作表唯一标识，通过查询接口获取
-- **range**：数据范围，格式 `{sheetId}!{开始}:{结束}`，如 `0bdf12!A1:D10`
+- **spreadsheetToken (`st`)**: unique spreadsheet identifier from the URL `https://xxx.feishu.cn/sheets/{token}`
+- **sheetId (`sid`)**: unique sheet identifier obtained via query API
+- **range**: data range, format `{sheetId}!{start}:{end}`, e.g. `0bdf12!A1:D10`
 
-### 决策路由
+### Decision routing
 
-| 用户需求 | 处理路径 | API 版本 |
-|---------|---------|---------|
-| 创建/获取/修改表格 | → Spreadsheet 管理 | v3 |
-| 管理工作表（增删改名） | → Sheet 管理 | v2 |
-| 写入/读取数据 | → 数据读写 | v2 |
-| 设置单元格样式 | → 样式设置 | v2 |
-| 合并/拆分单元格 | → 合并拆分 | v2 |
-| 增删行列、隐藏/显示 | → 行列操作 | v2 |
-| 设置条件格式 | → 条件格式 | v2 |
-| 添加浮动图片 | → 浮动图片 | v3 |
-| 查找/替换 | → ⚠️ 已知问题 | v3（可能失败） |
-| 筛选 | → ⚠️ filter_type 值未查明 | v3（可能失败） |
-| 数据校验 | → ⚠️ type 值未查明 | v2（可能失败） |
-| 保护范围 | → ⚠️ 可能不可用 | v2（可能失败） |
+| User need | Handling path | API version |
+|-----------|---------------|-------------|
+| Create/get/modify spreadsheets | → Spreadsheet management | v3 |
+| Manage sheets (add/remove/rename) | → Sheet management | v2 |
+| Write/read data | → Data read/write | v2 |
+| Set cell styles | → Styling | v2 |
+| Merge/split cells | → Merge/split | v2 |
+| Add/remove rows/columns, hide/show | → Row/column operations | v2 |
+| Set conditional formatting | → Conditional formatting | v2 |
+| Add floating images | → Floating images | v3 |
+| Find/replace | → ⚠️ known issue | v3 (may fail) |
+| Filter | → ⚠️ filter_type values unknown | v3 (may fail) |
+| Data validation | → ⚠️ type values unknown | v2 (may fail) |
+| Protected ranges | → ⚠️ possibly unavailable | v2 (may fail) |
 
-### Spreadsheet 管理
+### Spreadsheet management
 
 ```python
 # 创建
@@ -126,7 +131,7 @@ r = api('GET', f'/open-apis/sheets/v3/spreadsheets/{st}')
 api('PUT', f'/open-apis/sheets/v3/spreadsheets/{st}', {'title': '新标题'})
 ```
 
-### Sheet 管理
+### Sheet management
 
 ```python
 # 查询工作表
@@ -146,7 +151,7 @@ api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/sheets_batch_update', {
     'requests': [{'updateSheet': {'sheetId': sid, 'title': '新名字'}}]})
 ```
 
-### 数据读写
+### Data read/write
 
 ```python
 # 写入数据（PUT 覆盖）
@@ -185,9 +190,10 @@ api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/values_batch_update', {
 })
 ```
 
-### 单元格样式
+### Cell styles
 
-**`range` 和 `style` 都必须嵌套在 `appendStyle` 内部**，不是平级字段。
+**Both `range` and `style` must be nested inside `appendStyle`**, not top-level
+sibling fields.
 
 ```python
 # 设置单个范围样式
@@ -216,7 +222,7 @@ api('PUT', f'/open-apis/sheets/v2/spreadsheets/{st}/styles_batch_update', {
 })
 ```
 
-### 合并/拆分单元格
+### Merge/split cells
 
 ```python
 # 合并
@@ -230,9 +236,10 @@ api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/unmerge_cells', {
 })
 ```
 
-### 行列操作
+### Row/column operations
 
-**增加行列使用 `length` 而非 `endIndex`** — 传 `endIndex` 会得到 "dimension length is nil" 错误。
+**Adding rows/columns uses `length` instead of `endIndex`** — passing `endIndex`
+returns a "dimension length is nil" error.
 
 ```python
 # 增加行（用 length）
@@ -276,7 +283,7 @@ api('POST', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/move_dimension
 })
 ```
 
-### 条件格式
+### Conditional formatting
 
 ```python
 # 创建
@@ -301,17 +308,18 @@ api('DELETE', f'/open-apis/sheets/v2/spreadsheets/{st}/condition_formats/batch_d
 })
 ```
 
-### 浮动图片 (v3)
+### Floating images (v3)
 
-**推荐尺寸**：
+**Recommended sizes**:
 
-| 用途 | width (px) | height (px) | 说明 |
-|------|-----------|------------|------|
-| 小图标/标记 | 100-150 | 100-150 | 覆盖单个单元格 |
-| 数据配图 | 200-300 | 150-200 | 覆盖 2-3 列区域 |
-| 图表/大图 | 400-600 | 300-400 | 覆盖多行多列区域 |
+| Use case | width (px) | height (px) | Notes |
+|----------|-----------|-------------|-------|
+| Small icons/markers | 100-150 | 100-150 | Cover a single cell |
+| Data illustrations | 200-300 | 150-200 | Cover a 2-3 column area |
+| Charts/large images | 400-600 | 300-400 | Cover multi-row multi-column areas |
 
-默认推荐 `width: 200, height: 150`。`offset_x` 和 `offset_y` 默认为 0。
+Default recommendation: `width: 200, height: 150`. `offset_x` and `offset_y`
+default to 0.
 
 ```python
 # 先上传图片获取 file_token
@@ -347,11 +355,13 @@ api('PATCH', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/float_images/
 api('DELETE', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/float_images/img001')
 ```
 
-### ⚠️ 已知问题的 API
+### ⚠️ APIs with known issues
 
-以下 API 参数格式与文档有差异，实测可能失败：
+The following API parameter formats differ from the documentation and may fail
+in practice:
 
-**查找/替换** — `find` 字段名正确但值校验失败（报 `"find is required"`）：
+**Find/replace** — the `find` field name is correct but value validation fails
+(reports `"find is required"`):
 
 ```python
 # 实测失败 — 字段校验不过
@@ -361,7 +371,7 @@ r = api('POST', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/find', {
 # code=99992402 "find is required"
 ```
 
-**筛选** — `filter_type` 有效值未查明（所有测试值返回 `Wrong Filter Value`）：
+**Filter** — valid `filter_type` values unknown (all tested values return `Wrong Filter Value`):
 
 ```python
 api('POST', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/filter', {
@@ -372,7 +382,7 @@ api('POST', f'/open-apis/sheets/v3/spreadsheets/{st}/sheets/{sid}/filter', {
 # 获取筛选和删除筛选可用
 ```
 
-**数据校验** — `dataValidationType` 枚举值未查明：
+**Data validation** — `dataValidationType` enum values unknown:
 
 ```python
 api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/dataValidation', {
@@ -383,7 +393,7 @@ api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/dataValidation', {
 # GET 查询可用
 ```
 
-**保护范围** — 实测返回 `"invalid operation"`：
+**Protected ranges** — returns `"invalid operation"` in practice:
 
 ```python
 api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/protected_dimension', {
@@ -395,80 +405,95 @@ api('POST', f'/open-apis/sheets/v2/spreadsheets/{st}/protected_dimension', {
 # code=90204 "invalid operation"
 ```
 
-**筛选视图** — 部分租户返回 404 Not Found。
+**Filter views** — some tenants return 404 Not Found.
 
 ## Common Pitfalls
 
-1. **样式设置嵌套结构** → `range` 和 `style` 必须嵌套在 `appendStyle` 内部，不是顶层平级字段。直接传 `{'range': ..., 'style': ...}` 会失败。
+1. **Style-setting nested structure** → `range` and `style` must be nested inside
+   `appendStyle`, not top-level sibling fields. Passing `{'range': ...,
+   'style': ...}` directly fails.
 
-2. **增加行列用 `length` 不是 `endIndex`** → 传 `endIndex` 会得到 `"dimension length is nil"` (code=90204) 错误。正确做法：`{'startIndex': 20, 'length': 5}`。
+2. **Adding rows/columns uses `length`, not `endIndex`** → passing `endIndex`
+   returns a `"dimension length is nil"` (code=90204) error. Correct usage:
+   `{'startIndex': 20, 'length': 5}`.
 
-3. **隐藏行列用 `visible` 不是 `hidden`** → `hidden` 字段不存在，会报 `"Missing required parameter: DimensionProperties"`。正确做法：`dimensionProperties: {visible: False}`。
+3. **Hiding rows/columns uses `visible`, not `hidden`** → the `hidden` field does
+   not exist and reports `"Missing required parameter: DimensionProperties"`.
+   Correct usage: `dimensionProperties: {visible: False}`.
 
-4. **颜色值格式不一致** → 样式中 `backgroundColor` 可用 hex 字符串 `"#4472C4"` 或 RGB float `{red: 0.27, green: 0.45, blue: 0.77}`。两种方式都已验证可用。
+4. **Inconsistent color value formats** → style `backgroundColor` accepts hex
+   strings like `"#4472C4"` or RGB floats like `{red: 0.27, green: 0.45, blue:
+   0.77}`. Both are verified working.
 
-5. **v2/v3 API 路径混用** → 表格创建和工作表查询用 v3，数据读写/行列/样式用 v2。混用版本会导致 404。
+5. **Mixing v2/v3 API paths** → spreadsheet creation and sheet queries use v3;
+   data read/write, rows/columns, and styles use v2. Mixing versions causes 404.
 
-6. **单个文档只能串行写入** → 并发写入同一文档会失败。多范围写入用 `values_batch_update` 一次提交。
+6. **A single document only allows serial writes** → concurrent writes to one
+   document fail. Use `values_batch_update` to submit multi-range writes in one
+   call.
 
-7. **写入数据是覆盖操作** → PUT `/values` 会覆盖指定范围内的已有数据。追加数据用 `values_append`，前插用 `values_prepend`。
+7. **Data writes are overwrite operations** → PUT `/values` overwrites existing
+   data in the range. Use `values_append` to append and `values_prepend` to
+   prepend.
 
-8. **浮动图片需指定尺寸** → `width` 和 `height` 为必填参数。未指定合理尺寸时图片可能过大或过小。默认推荐 `width: 200, height: 150`。
+8. **Floating images need explicit sizes** → `width` and `height` are required
+   parameters. Images may be too large or too small without reasonable sizes.
+   Default recommendation: `width: 200, height: 150`.
 
-## 使用限制
+## Usage limits
 
-| 限制项 | 值 |
-|--------|-----|
-| 工作表数量 | ≤300 个 |
-| 列数量 | ≤13,000 列（含空列） |
-| 单元格数量 | ≤5,000,000 个 |
-| 单格字符 | ≤40,000 字符 |
-| 创建表格 | 20 次/分钟 |
-| 数据读写 | 100 次/秒，串行 |
-| 工作表操作 | 100 次/秒 |
-| 查找 | 100 次/分钟 |
-| 替换 | 20 次/分钟 |
-| 筛选创建/更新 | 20 次/分钟 |
+| Limit item | Value |
+|------------|-------|
+| Sheet count | ≤300 |
+| Column count | ≤13,000 columns (including empty) |
+| Cell count | ≤5,000,000 |
+| Characters per cell | ≤40,000 |
+| Spreadsheet creation | 20 req/min |
+| Data read/write | 100 req/s, serial |
+| Sheet operations | 100 req/s |
+| Find | 100 req/min |
+| Replace | 20 req/min |
+| Filter create/update | 20 req/min |
 
-## API 路径速查
+## API path quick reference
 
-| 操作 | 方法 | 路径 |
-|------|------|------|
-| 创建表格 | POST | /sheets/v3/spreadsheets |
-| 获取信息 | GET | /sheets/v3/spreadsheets/:st |
-| 修改属性 | PUT | /sheets/v3/spreadsheets/:st |
-| 查询工作表 | GET | /sheets/v3/spreadsheets/:st/sheets/query |
-| 操作工作表 | POST | /sheets/v2/spreadsheets/:st/sheets_batch_update |
-| 写入数据 | PUT | /sheets/v2/spreadsheets/:st/values |
-| 读取范围 | GET | /sheets/v2/spreadsheets/:st/values/:range |
-| 批量读取 | GET | /sheets/v2/spreadsheets/:st/values_batch_get |
-| 追加数据 | POST | /sheets/v2/spreadsheets/:st/values_append |
-| 前插数据 | POST | /sheets/v2/spreadsheets/:st/values_prepend |
-| 批量写入 | POST | /sheets/v2/spreadsheets/:st/values_batch_update |
-| 设置样式 | PUT | /sheets/v2/spreadsheets/:st/style |
-| 批量样式 | PUT | /sheets/v2/spreadsheets/:st/styles_batch_update |
-| 合并单元格 | POST | /sheets/v2/spreadsheets/:st/merge_cells |
-| 拆分单元格 | POST | /sheets/v2/spreadsheets/:st/unmerge_cells |
-| 增加行列 | POST | /sheets/v2/spreadsheets/:st/dimension_range |
-| 插入行列 | POST | /sheets/v2/spreadsheets/:st/insert_dimension_range |
-| 更新行列 | PUT | /sheets/v2/spreadsheets/:st/dimension_range |
-| 删除行列 | DELETE | /sheets/v2/spreadsheets/:st/dimension_range |
-| 移动行列 | POST | /sheets/v3/spreadsheets/:st/sheets/:sid/move_dimension |
-| 条件格式 | POST/GET/DELETE | /sheets/v2/.../condition_formats |
-| 浮动图片 CRUD | POST/GET/PATCH/DELETE | /sheets/v3/.../float_images |
+| Operation | Method | Path |
+|-----------|--------|------|
+| Create spreadsheet | POST | /sheets/v3/spreadsheets |
+| Get info | GET | /sheets/v3/spreadsheets/:st |
+| Update properties | PUT | /sheets/v3/spreadsheets/:st |
+| Query sheets | GET | /sheets/v3/spreadsheets/:st/sheets/query |
+| Operate sheets | POST | /sheets/v2/spreadsheets/:st/sheets_batch_update |
+| Write data | PUT | /sheets/v2/spreadsheets/:st/values |
+| Read range | GET | /sheets/v2/spreadsheets/:st/values/:range |
+| Batch read | GET | /sheets/v2/spreadsheets/:st/values_batch_get |
+| Append data | POST | /sheets/v2/spreadsheets/:st/values_append |
+| Prepend data | POST | /sheets/v2/spreadsheets/:st/values_prepend |
+| Batch write | POST | /sheets/v2/spreadsheets/:st/values_batch_update |
+| Set style | PUT | /sheets/v2/spreadsheets/:st/style |
+| Batch style | PUT | /sheets/v2/spreadsheets/:st/styles_batch_update |
+| Merge cells | POST | /sheets/v2/spreadsheets/:st/merge_cells |
+| Split cells | POST | /sheets/v2/spreadsheets/:st/unmerge_cells |
+| Add rows/columns | POST | /sheets/v2/spreadsheets/:st/dimension_range |
+| Insert rows/columns | POST | /sheets/v2/spreadsheets/:st/insert_dimension_range |
+| Update rows/columns | PUT | /sheets/v2/spreadsheets/:st/dimension_range |
+| Delete rows/columns | DELETE | /sheets/v2/spreadsheets/:st/dimension_range |
+| Move rows/columns | POST | /sheets/v3/spreadsheets/:st/sheets/:sid/move_dimension |
+| Conditional formats | POST/GET/DELETE | /sheets/v2/.../condition_formats |
+| Floating image CRUD | POST/GET/PATCH/DELETE | /sheets/v3/.../float_images |
 
 ## Verification Checklist
 
-- [ ] Frontmatter `name` 为小写+连字符，≤64 字符
-- [ ] `description` 以 "Use when" 开头，≤1024 字符
-- [ ] 文件路径匹配 `feishu/feishu-sheets-api/SKILL.md`
-- [ ] Token 获取 + api() 函数可运行（替换 {app_id}/{app_secret} 后）
-- [ ] 样式设置使用 `appendStyle: {range, style}` 嵌套结构
-- [ ] 增加行列使用 `length` 而非 `endIndex`
-- [ ] 隐藏行列使用 `dimensionProperties: {visible: False}` 而非 `hidden`
-- [ ] v2/v3 API 路径使用正确（v3 用于表格+工作表查询，v2 用于数据+行列+样式）
-- [ ] 已知问题 API（查找/替换/筛选/数据校验/保护范围）已标注 ⚠️
-- [ ] 浮动图片设置了合理的 width/height（默认推荐 200×150）
-- [ ] 写入数据为覆盖操作的警告已在 Common Pitfalls 中说明
-- [ ] 无硬编码凭据
-- [ ] `related_skills` 双向一致（feishu-docx-api 和 feishu-bitable-api 也引用了本技能）
+- [ ] Frontmatter `name` lowercase+hyphens, ≤64 chars
+- [ ] `description` starts with "Use when", ≤1024 chars
+- [ ] File path matches `feishu/feishu-sheets-api/SKILL.md`
+- [ ] Token retrieval + api() function runnable (after substituting {app_id}/{app_secret})
+- [ ] Style setting uses the `appendStyle: {range, style}` nested structure
+- [ ] Adding rows/columns uses `length` instead of `endIndex`
+- [ ] Hiding rows/columns uses `dimensionProperties: {visible: False}` instead of `hidden`
+- [ ] v2/v3 API paths correct (v3 for spreadsheet+sheet queries, v2 for data+rows/columns+styles)
+- [ ] Known-issue APIs (find/replace/filter/data validation/protected ranges) annotated with ⚠️
+- [ ] Floating images have reasonable width/height (default 200×150 recommended)
+- [ ] Overwrite-operation warning for data writes stated in Common Pitfalls
+- [ ] No hard-coded credentials
+- [ ] `related_skills` bidirectionally consistent (feishu-docx-api and feishu-bitable-api also reference this skill)

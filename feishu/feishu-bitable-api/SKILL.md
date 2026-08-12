@@ -5,7 +5,7 @@ description: >
   covers all 30+ field types with properties, app/table/field/record/view/dashboard/form management,
   attachments, error codes, and rate limits.
 version: 2.0.0
-author: Hermes Agent
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -13,56 +13,61 @@ metadata:
     related_skills: [feishu-docx-api, feishu-sheets-api]
 ---
 
-# Feishu Bitable API — 多维表格完整操作指南
+# Feishu Bitable API — Complete Guide to Multi-Dimensional Tables
 
 ## Overview
 
-飞书多维表格（Bitable）的完整 API 操作技能。覆盖 App、Table、Field（全部 30+ 字段类型含 property 详情）、Record CRUD、View、Dashboard、Form、附件上传、错误码速查。全部 28/29 核心 API 已验证可用。
+Complete API operations for Feishu Bitable (multi-dimensional tables). Covers
+App, Table, Field (all 30+ field types with property details), Record CRUD,
+View, Dashboard, Form, attachment upload, and error code reference. All 28/29
+core APIs verified working.
 
-核心价值：Agent 可据此技能完成多维表格从创建到数据写入的全流程，包括复杂字段类型（公式、关联、自动编号等）的正确配置。
+Core value: the Agent can complete the full workflow from table creation to
+data writing, including the correct configuration of complex field types
+(formula, links, auto-number, etc.).
 
 ## When to Use
 
-- 用户要求创建/操作飞书多维表格（Bitable）
-- 需要管理多维表格的字段（含特殊类型如公式、关联、自动编号）
-- 需要批量读写记录数据
-- 需要管理视图、仪表盘、表单
-- 需要上传附件到多维表格
+- User needs to create/operate a Feishu Bitable
+- Managing Bitable fields (including special types such as formula, links, auto-number)
+- Batch reading/writing record data
+- Managing views, dashboards, forms
+- Uploading attachments to a Bitable
 
-**不适用于：**
-- 创建云文档（docx） → 使用 `feishu-docx-api`
-- 操作电子表格（类 Excel） → 使用 `feishu-sheets-api`
-- 发送飞书消息 → 不在本技能范围
+**Not suitable for:**
+- Creating cloud documents (docx) → use `feishu-docx-api`
+- Operating spreadsheets (Excel-like) → use `feishu-sheets-api`
+- Sending Feishu messages → out of scope
 
-**安全约束：**
-- 不在代码中硬编码 `{app_id}` 和 `{app_secret}`，必须向用户索取
-- 批量操作注意频率限制（1 次并发写/表），避免写冲突
-- 更新单选/多选字段时 options 全量替换，未带的选项会被删除
+**Security constraints:**
+- Never hard-code `{app_id}` and `{app_secret}`; always request them from the user
+- Mind rate limits for batch operations (1 concurrent write/table) to avoid write conflicts
+- Updating single/multi-select fields replaces options entirely; options not provided are deleted
 
 ## Input
 
-| 参数 | 说明 | 必填 |
-|------|------|------|
-| `{app_id}` | 飞书应用 App ID | 是 |
-| `{app_secret}` | 飞书应用 App Secret | 是 |
-| `{app_token}` | 多维表格 app_token（已有表格时） | 操作已有表格时需要 |
-| `{table_id}` | 数据表 ID | 操作字段/记录时需要 |
-| `{field_config}` | 字段配置（type + property） | 创建/更新字段时需要 |
-| `{record_fields}` | 记录字段值字典 | 写入记录时需要 |
+| Parameter | Description | Required |
+|-----------|-------------|----------|
+| `{app_id}` | Feishu app App ID | yes |
+| `{app_secret}` | Feishu app App Secret | yes |
+| `{app_token}` | Bitable app_token (for existing tables) | for operating existing tables |
+| `{table_id}` | Data table ID | for field/record operations |
+| `{field_config}` | Field configuration (type + property) | for creating/updating fields |
+| `{record_fields}` | Record field value dict | for writing records |
 
 ## Output
 
-| 产出 | 说明 |
-|------|------|
-| `app_token` | 多维表格唯一标识 |
-| `table_id` | 数据表 ID |
-| `field_id` | 字段 ID |
-| `record_id` | 记录 ID |
-| `file_token` | 上传附件的 token（仅在当前多维表格有效） |
+| Artifact | Description |
+|----------|-------------|
+| `app_token` | Unique Bitable identifier |
+| `table_id` | Data table ID |
+| `field_id` | Field ID |
+| `record_id` | Record ID |
+| `file_token` | Uploaded attachment token (valid only in the current Bitable) |
 
 ## One-Shot Recipe
 
-### Token 初始化与通用 API 函数
+### Token initialization and generic API function
 
 ```python
 import json, urllib.request, io
@@ -89,21 +94,21 @@ def api(method, path, body=None):
         return {'code': e.code, 'msg': json.loads(e.read()).get('msg', '')}
 ```
 
-### 决策路由
+### Decision routing
 
-| 用户需求 | 处理路径 | 关键 API |
-|---------|---------|---------|
-| 创建多维表格 | → App 管理 | POST /bitable/v1/apps |
-| 管理数据表 | → Table 管理 | POST/GET/DELETE .../tables |
-| 创建/修改字段 | → Field 类型参考 | POST/PUT/DELETE .../fields |
-| 写入/查询记录 | → Record CRUD | POST/PUT/DELETE .../records |
-| 管理视图 | → View 管理 | POST/GET/PATCH/DELETE .../views |
-| 查看仪表盘 | → Dashboard | GET .../dashboards |
-| 管理表单 | → Form | GET .../forms |
-| 上传附件 | → 附件上传 | POST /drive/v1/medias/upload_all |
-| 排查错误 | → 错误码速查 | 对照错误码表 |
+| User need | Handling path | Key API |
+|-----------|---------------|---------|
+| Create a Bitable | → App management | POST /bitable/v1/apps |
+| Manage data tables | → Table management | POST/GET/DELETE .../tables |
+| Create/modify fields | → Field type reference | POST/PUT/DELETE .../fields |
+| Write/query records | → Record CRUD | POST/PUT/DELETE .../records |
+| Manage views | → View management | POST/GET/PATCH/DELETE .../views |
+| Inspect dashboards | → Dashboard | GET .../dashboards |
+| Manage forms | → Form | GET .../forms |
+| Upload attachments | → Attachment upload | POST /drive/v1/medias/upload_all |
+| Troubleshoot errors | → Error code reference | check against the error code table |
 
-### App 管理
+### App management
 
 ```python
 # 创建
@@ -120,7 +125,7 @@ api('PUT', f'/open-apis/bitable/v1/apps/{app_token}', {'name': '新名'})
 api('POST', f'/open-apis/bitable/v1/apps/{app_token}/copy', {'name': '副本'})
 ```
 
-### Table 管理
+### Table management
 
 ```python
 # 列表
@@ -142,46 +147,46 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
     {'table_ids': [table_id_1, table_id_2]})
 ```
 
-### Field — 完整类型参考
+### Field — complete type reference
 
-#### 字段基本结构
+#### Basic field structure
 
 ```json
 {"field_id": "fldxxx", "field_name": "字段名", "type": 1, "ui_type": "Text",
  "is_primary": false, "is_hidden": false, "property": null, "description": "说明"}
 ```
 
-#### 完整字段类型对照表
+#### Complete field type reference table
 
-| type | 名称 | ui_type | property | 读写 |
-|------|------|---------|----------|------|
-| 1 | 多行文本 | Text/Barcode/Email | 条码需 allowed_edit_modes | 读写 |
-| 2 | 数字 | Number/Progress/Currency/Rating | formatter 等 | 读写 |
-| 3 | 单选 | SingleSelect | options[{id,name,color}] | 读写 |
-| 4 | 多选 | MultiSelect | options[{id,name,color}] | 读写 |
-| 5 | 日期 | DateTime | date_formatter, auto_fill | 读写 |
-| 7 | 复选框 | Checkbox | null | 读写 |
-| 11 | 人员 | User | {multiple:bool} | 读写 |
-| 13 | 电话 | Phone | null | 读写 |
-| 15 | 超链接 | Url | null | 读写 |
-| 17 | 附件 | Attachment | null | 读写 |
-| 18 | 单向关联 | SingleLink | {table_id, multiple} | 读写 |
-| 19 | 查找引用 | Lookup | null (property=null) | 读写 |
-| 20 | 公式 | Formula | {formatter, formula_expression} | 读写 |
-| 21 | 双向关联 | DuplexLink | {table_id, back_field_name, multiple} | 读写 |
-| 22 | 地理位置 | Location | {location:{input_type}} | 读写 |
-| 23 | 群组 | GroupChat | {multiple:bool} | 读写 |
-| 24 | 流程 | Stage | — | 只读 |
-| 1001 | 创建时间 | CreatedTime | {date_formatter} | 读写 |
-| 1002 | 最后更新时间 | ModifiedTime | {date_formatter} | 读写 |
-| 1003 | 创建人 | CreatedUser | null | 只读 |
-| 1004 | 修改人 | ModifiedUser | null | 只读 |
-| 1005 | 自动编号 | AutoNumber | {auto_serial:{type,options}} | 读写 |
-| 3001 | 按钮 | Button | — | 只读 |
+| type | Name | ui_type | property | Read/write |
+|------|------|---------|----------|------------|
+| 1 | Multi-line text | Text/Barcode/Email | Barcode needs allowed_edit_modes | read/write |
+| 2 | Number | Number/Progress/Currency/Rating | formatter etc. | read/write |
+| 3 | Single select | SingleSelect | options[{id,name,color}] | read/write |
+| 4 | Multi select | MultiSelect | options[{id,name,color}] | read/write |
+| 5 | Date | DateTime | date_formatter, auto_fill | read/write |
+| 7 | Checkbox | Checkbox | null | read/write |
+| 11 | User | User | {multiple:bool} | read/write |
+| 13 | Phone | Phone | null | read/write |
+| 15 | URL | Url | null | read/write |
+| 17 | Attachment | Attachment | null | read/write |
+| 18 | Single link | SingleLink | {table_id, multiple} | read/write |
+| 19 | Lookup | Lookup | null (property=null) | read/write |
+| 20 | Formula | Formula | {formatter, formula_expression} | read/write |
+| 21 | Duplex link | DuplexLink | {table_id, back_field_name, multiple} | read/write |
+| 22 | Location | Location | {location:{input_type}} | read/write |
+| 23 | Group chat | GroupChat | {multiple:bool} | read/write |
+| 24 | Stage | Stage | — | read-only |
+| 1001 | Created time | CreatedTime | {date_formatter} | read/write |
+| 1002 | Last modified time | ModifiedTime | {date_formatter} | read/write |
+| 1003 | Created user | CreatedUser | null | read-only |
+| 1004 | Modified user | ModifiedUser | null | read-only |
+| 1005 | Auto number | AutoNumber | {auto_serial:{type,options}} | read/write |
+| 3001 | Button | Button | — | read-only |
 
-#### 各类型 property 配置示例
+#### Property configuration examples by type
 
-**数字 (type=2)**：
+**Number (type=2)**:
 
 ```python
 # 整数/小数/千分位
@@ -203,7 +208,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 # symbol: star/heart/thumbsup/fire/smile/lightning/flower/number
 ```
 
-**单选 (type=3) / 多选 (type=4)**：
+**Single select (type=3) / Multi select (type=4)**:
 
 ```python
 {'field_name': '状态', 'type': 3,
@@ -211,7 +216,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 # color: 0~54。更新时带 id 保留/改名，不带的会被删除
 ```
 
-**日期 (type=5)**：
+**Date (type=5)**:
 
 ```python
 {'field_name': '日期', 'type': 5,
@@ -220,14 +225,14 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 # 记录值: 毫秒时间戳
 ```
 
-**人员 (type=11) / 群组 (type=23)**：
+**User (type=11) / Group chat (type=23)**:
 
 ```python
 {'field_name': '负责人', 'type': 11, 'property': {'multiple': True}}
 # 记录值: [{"id": "ou_xxx"}] 或 [{"id": "oc_xxx"}]
 ```
 
-**超链接 (type=15) / 电话 (type=13) / 附件 (type=17)**：
+**URL (type=15) / Phone (type=13) / Attachment (type=17)**:
 
 ```python
 # property 均为 null
@@ -235,7 +240,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 # 记录值: "https://..." (链接), "13012345678" (电话), [{"file_token": "boxxxx"}] (附件)
 ```
 
-**单向关联 (type=18) / 双向关联 (type=21)**：
+**Single link (type=18) / Duplex link (type=21)**:
 
 ```python
 # 单向
@@ -245,14 +250,14 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
  'property': {'table_id': 'tblxxx', 'back_field_name': '对方字段名', 'multiple': True}}
 ```
 
-**公式 (type=20)**：
+**Formula (type=20)**:
 
 ```python
 {'field_name': '总价', 'type': 20,
  'property': {'formatter': '0.00', 'formula_expression': '[数量]*[单价]'}}
 ```
 
-**自动编号 (type=1005)**：
+**Auto number (type=1005)**:
 
 ```python
 # 自增数字
@@ -266,7 +271,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
     ]}}}
 ```
 
-**地理位置 (type=22) / 条码 (type=1, Barcode) / 邮箱 (type=1, Email)**：
+**Location (type=22) / Barcode (type=1, Barcode) / Email (type=1, Email)**:
 
 ```python
 # 地理位置
@@ -281,7 +286,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 {'field_name': '邮箱', 'type': 1, 'ui_type': 'Email', 'property': None}
 ```
 
-**系统字段 (type=1001-1004)**：
+**System fields (type=1001-1004)**:
 
 ```python
 # 创建时间 / 更新时间
@@ -289,7 +294,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/batch_delete',
 # type=1002 同理
 ```
 
-#### 字段 CRUD
+#### Field CRUD
 
 ```python
 # 列出
@@ -351,7 +356,7 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/records/b
     {'records': [record_id_1, record_id_2]})
 ```
 
-### View 管理
+### View management
 
 ```python
 api('GET', f'/open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/views')
@@ -375,7 +380,7 @@ r = api('GET', f'/open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/forms/
 # 返回 [{field_id, title, description, required, visible}, ...]
 ```
 
-### 附件上传
+### Attachment upload
 
 ```python
 img_data = urllib.request.urlopen('{image_url}').read()
@@ -401,65 +406,74 @@ api('POST', f'/open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/records',
 
 ## Common Pitfalls
 
-1. **更新单选/多选字段是全量替换 options** → 要保留的选项必须带 `id`，不带的选项会被删除。更新前先 GET 获取现有 options，合并后再 PUT。
+1. **Updating single/multi-select fields replaces options entirely** → options to
+   keep must carry their `id`; options not provided are deleted. GET the existing
+   options and merge before PUT.
 
-2. **批量写入容易失败** → 推荐单条 POST 写入记录。批量操作上限 1000 条/次，数据量大时容易超时或冲突。
+2. **Batch writes fail easily** → prefer single-record POST writes. Batch
+   operations cap at 1000 records/request; large volumes easily time out or
+   conflict.
 
-3. **file_token 仅在当前多维表格有效** → 上传的附件 token 不能跨 app_token 使用。
+3. **file_token valid only in the current Bitable** → uploaded attachment tokens
+   cannot be used across app_tokens.
 
-4. **写冲突（同表并发写）** → 频率限制为 1 次并发写/表。多进程/多线程同时写同一表会返回 1254291 错误。
+4. **Write conflicts (concurrent writes to one table)** → the rate limit is 1
+   concurrent write/table. Multi-process/thread writes to the same table return
+   error 1254291.
 
-5. **仪表盘通过 block_id 标识** → 以 `blk` 开头，不是 table_id 或 view_id。
+5. **Dashboards identified by block_id** → starts with `blk`, not table_id or
+   view_id.
 
-6. **字段更新是全量替换** → PUT 更新字段时，property 中未传的字段属性会被重置为默认值。
+6. **Field updates are full replacement** → PUT field updates reset unspecified
+   property attributes to defaults.
 
-## 错误码速查
+## Error code reference
 
-| 错误码 | 含义 |
-|--------|------|
-| 1254000 | 请求体 JSON 格式错误 |
-| 1254001 | 请求体格式错误 |
-| 1254002 | 通用失败（并发冲突/数据量大/参数错误） |
-| 1254003 | app_token 错误 |
-| 1254004 | table_id 错误 |
-| 1254005 | view_id 错误 |
-| 1254006 | record_id 错误 |
-| 1254009 | field_id 错误 |
-| 1254018 | filter 参数错误 |
-| 1254020 | 视图名重复 |
-| 1254030 | 响应体过大 |
-| 1254040-44 | 资源 ID 不存在（app/table/view/record/field） |
-| 1254045 | 字段名不存在（含高级权限拦截） |
-| 1254060-67 | 字段类型转换失败 |
-| 1254100 | 表/仪表盘超限 (100) |
-| 1254101 | 视图超限 (200) |
-| 1254103 | 记录超限 |
-| 1254104 | 单次添加超限 (500 条) |
-| 1254290 | 请求过快 |
-| 1254291 | 写冲突（同表并发） |
-| 1254302 | 高级权限不足 |
+| Error code | Meaning |
+|------------|---------|
+| 1254000 | Request body JSON format error |
+| 1254001 | Request body format error |
+| 1254002 | Generic failure (concurrency conflict / large data / parameter error) |
+| 1254003 | app_token error |
+| 1254004 | table_id error |
+| 1254005 | view_id error |
+| 1254006 | record_id error |
+| 1254009 | field_id error |
+| 1254018 | filter parameter error |
+| 1254020 | Duplicate view name |
+| 1254030 | Response body too large |
+| 1254040-44 | Resource ID not found (app/table/view/record/field) |
+| 1254045 | Field name not found (including advanced permission blocks) |
+| 1254060-67 | Field type conversion failed |
+| 1254100 | Table/dashboard limit exceeded (100) |
+| 1254101 | View limit exceeded (200) |
+| 1254103 | Record limit exceeded |
+| 1254104 | Single-add limit exceeded (500 records) |
+| 1254290 | Requests too fast |
+| 1254291 | Write conflict (concurrent writes to one table) |
+| 1254302 | Insufficient advanced permission |
 
-## 使用限制
+## Usage limits
 
-| 限制项 | 值 |
-|--------|-----|
-| 字段/表 | 300 个字段（公式 100）/ 100 个表+仪表盘 |
-| 视图 | 200 个 |
-| 批量上限 | 1000 条/次（记录），500 条/次（单次添加） |
-| 频率 | 20 次/秒（读），1 次并发写/表 |
-| 高级权限角色 | 30 个 |
+| Limit item | Value |
+|------------|-------|
+| Fields/tables | 300 fields (100 formulas) / 100 tables+dashboards |
+| Views | 200 |
+| Batch limits | 1000 records/request (records), 500/request (single add) |
+| Rate | 20 req/s (read), 1 concurrent write/table |
+| Advanced permission roles | 30 |
 
 ## Verification Checklist
 
-- [ ] Frontmatter `name` 为小写+连字符，≤64 字符
-- [ ] `description` 以 "Use when" 开头，≤1024 字符
-- [ ] 文件路径匹配 `feishu/feishu-bitable-api/SKILL.md`
-- [ ] Token 获取 + api() 函数可运行（替换 {app_id}/{app_secret} 后）
-- [ ] 字段类型对照表覆盖全部 30+ 类型
-- [ ] 各类型 property 配置示例完整（数字/货币/进度/评分/单选/多选/日期/人员/关联/公式/自动编号）
-- [ ] Record CRUD 包含单条和批量操作
-- [ ] 搜索筛选的运算符列表完整
-- [ ] 错误码表覆盖常见错误（1254xxx 系列）
-- [ ] 更新单选/多选字段的"全量替换"陷阱已在 Common Pitfalls 中警告
-- [ ] 无硬编码凭据
-- [ ] `related_skills` 双向一致（feishu-docx-api 和 feishu-sheets-api 也引用了本技能）
+- [ ] Frontmatter `name` lowercase+hyphens, ≤64 chars
+- [ ] `description` starts with "Use when", ≤1024 chars
+- [ ] File path matches `feishu/feishu-bitable-api/SKILL.md`
+- [ ] Token retrieval + api() function runnable (after substituting {app_id}/{app_secret})
+- [ ] Field type reference table covers all 30+ types
+- [ ] Property configuration examples complete (number/currency/progress/rating/single-select/multi-select/date/user/links/formula/auto-number)
+- [ ] Record CRUD includes single and batch operations
+- [ ] Search filter operator list complete
+- [ ] Error code table covers common errors (1254xxx series)
+- [ ] "Full replacement" trap of single/multi-select updates warned in Common Pitfalls
+- [ ] No hard-coded credentials
+- [ ] `related_skills` bidirectionally consistent (feishu-docx-api and feishu-sheets-api also reference this skill)

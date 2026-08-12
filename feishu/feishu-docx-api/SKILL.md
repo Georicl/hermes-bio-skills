@@ -5,7 +5,7 @@ description: >
   paragraphs, lists, tables, images, code blocks, dividers, columns, equations, file attachments,
   and collaborator management. Also covers Bitable (multi-dimensional table) creation within documents.
 version: 1.0.0
-author: Hermes Agent
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -13,54 +13,60 @@ metadata:
     related_skills: [feishu-bitable-api, feishu-sheets-api]
 ---
 
-# Feishu Docx API — 云文档创建与编辑
+# Feishu Docx API — Cloud Document Creation & Editing
 
 ## Overview
 
-通过飞书 OpenAPI 创建带富文本格式的云文档（docx）。支持全部已验证可用的 block 类型（文本、标题、列表、代码块、引用、待办、分割线、分栏、表格、图片、文件附件、公式），以及图片上传三步法、表格分步创建、协作者权限管理和多维表格（Bitable）基础操作。
+Create rich-text cloud documents (docx) via Feishu OpenAPI. Supports all
+verified-available block types (text, headings, lists, code blocks, quotes,
+todos, dividers, columns, tables, images, file attachments, equations), the
+three-step image upload method, stepwise table creation, collaborator
+permission management, and basic Bitable operations.
 
-核心价值：Agent 可据此技能自主完成从"创建空白文档"到"填充完整富文本内容"的全流程，无需查阅飞书官方文档。
+Core value: the Agent can complete the whole flow from "creating a blank
+document" to "filling complete rich-text content" without consulting the
+Feishu official documentation.
 
 ## When to Use
 
-- 用户要求创建飞书云文档 / docx 文档
-- 需要向飞书文档中写入富文本内容（标题、段落、列表、代码块、表格等）
-- 需要在文档中插入图片或文件附件
-- 需要管理文档协作者权限
-- 需要在文档中嵌入多维表格（Bitable）
+- User needs to create a Feishu cloud document / docx
+- Writing rich-text content into a Feishu document (headings, paragraphs, lists, code blocks, tables, etc.)
+- Inserting images or file attachments into documents
+- Managing document collaborator permissions
+- Embedding a Bitable into a document
 
-**不适用于：**
-- 操作多维表格的字段/记录/视图等深度功能 → 使用 `feishu-bitable-api`
-- 操作电子表格（类 Excel） → 使用 `feishu-sheets-api`
-- 发送飞书消息（IM） → 不在本技能范围
+**Not suitable for:**
+- Deep operations on Bitable fields/records/views → use `feishu-bitable-api`
+- Spreadsheet operations (Excel-like) → use `feishu-sheets-api`
+- Sending Feishu messages (IM) → out of scope
 
-**安全约束：**
-- 不在代码中硬编码 `{app_id}` 和 `{app_secret}`，必须向用户索取
-- 不主动删除文档或转让所有权（需用户明确授权）
-- Token 有效期 2 小时，缓存复用，过期自动刷新
+**Security constraints:**
+- Never hard-code `{app_id}` and `{app_secret}`; always request them from the user
+- Do not proactively delete documents or transfer ownership (explicit user authorization required)
+- Token valid for 2 hours; cache and reuse, refresh automatically on expiry
 
 ## Input
 
-| 参数 | 说明 | 必填 |
-|------|------|------|
-| `{app_id}` | 飞书应用 App ID | 是 |
-| `{app_secret}` | 飞书应用 App Secret | 是 |
-| `{doc_title}` | 文档标题 | 创建时需要 |
-| `{block_content}` | 要写入的块内容（文本/标题/列表等） | 写入时需要 |
-| `{image_path_or_url}` | 图片本地路径或远程 URL | 插入图片时需要 |
-| `{collaborator_open_id}` | 协作者 open_id | 管理权限时需要 |
+| Parameter | Description | Required |
+|-----------|-------------|----------|
+| `{app_id}` | Feishu app App ID | yes |
+| `{app_secret}` | Feishu app App Secret | yes |
+| `{doc_title}` | Document title | for creation |
+| `{block_content}` | Block content to write (text/heading/list, etc.) | for writing |
+| `{image_path_or_url}` | Local image path or remote URL | for inserting images |
+| `{collaborator_open_id}` | Collaborator open_id | for permission management |
 
 ## Output
 
-| 产出 | 说明 |
-|------|------|
-| `document_id` | 创建的文档 ID（同时也是根块 block_id） |
-| 飞书文档 URL | 文档访问链接 |
-| 各 block 的 `block_id` | 后续编辑/删除时使用 |
+| Artifact | Description |
+|----------|-------------|
+| `document_id` | Created document ID (also the root block_id) |
+| Feishu document URL | Document access link |
+| Per-block `block_id` | For later editing/deleting |
 
 ## One-Shot Recipe
 
-### Token 初始化
+### Token initialization
 
 ```python
 import json, urllib.request, io
@@ -78,21 +84,21 @@ token = get_token()
 h = {'Content-Type': 'application/json; charset=utf-8', 'Authorization': f'Bearer {token}'}
 ```
 
-### 决策路由
+### Decision routing
 
-| 用户需求 | 处理路径 | 关键 API |
-|---------|---------|---------|
-| 创建文档 | → 创建文档 | POST /docx/v1/documents |
-| 添加文本/标题/列表等 | → 文本类 Block | POST .../blocks/{bid}/children |
-| 添加分割线/分栏 | → 布局类 Block | 同上 |
-| 添加表格 | → 表格（三步法） | 创建空表 → 填 cell → 插行 |
-| 添加图片 | → 图片（三步法） | 创建空块 → 上传 → replace_image |
-| 添加文件附件 | → 文件附件（三步法） | 创建空块 → 上传 → replace_file |
-| 管理协作者 | → 协作者管理 | POST/DELETE .../permissions/.../members |
-| 创建多维表格 | → Bitable | POST /bitable/v1/apps |
-| 其他/不明确 | → 拒绝并建议 | 提示使用正确的技能 |
+| User need | Handling path | Key API |
+|-----------|---------------|---------|
+| Create a document | → Create document | POST /docx/v1/documents |
+| Add text/heading/list etc. | → Text blocks | POST .../blocks/{bid}/children |
+| Add divider/columns | → Layout blocks | same as above |
+| Add a table | → Table (three-step) | create empty table → fill cells → insert rows |
+| Add an image | → Image (three-step) | create empty block → upload → replace_image |
+| Add a file attachment | → File (three-step) | create empty block → upload → replace_file |
+| Manage collaborators | → Collaborator management | POST/DELETE .../permissions/.../members |
+| Create a Bitable | → Bitable | POST /bitable/v1/apps |
+| Other/unclear | → Reject and suggest | point to the correct skill |
 
-### 创建文档
+### Create a document
 
 ```python
 url = 'https://open.feishu.cn/open-apis/docx/v1/documents'
@@ -103,7 +109,7 @@ doc_id = result['data']['document']['document_id']
 # document_id 同时也是根块（Page block）的 block_id
 ```
 
-### 通用创建子块函数
+### Generic child-block creation function
 
 ```python
 def create_children(doc_id, children, block_id=None):
@@ -116,9 +122,9 @@ def create_children(doc_id, children, block_id=None):
     return json.loads(urllib.request.urlopen(req).read())
 ```
 
-### 文本类 Block
+### Text blocks
 
-**段落 (Text, block_type=2)** — 支持 bold/italic/underline/strikethrough/link：
+**Paragraph (Text, block_type=2)** — supports bold/italic/underline/strikethrough/link:
 
 ```python
 create_children(doc_id, [{
@@ -137,7 +143,7 @@ create_children(doc_id, [{
 }])
 ```
 
-**标题 H1/H2/H3 (block_type=3/4/5)**：
+**Headings H1/H2/H3 (block_type=3/4/5)**:
 
 ```python
 # H1=3, H2=4, H3=5
@@ -150,7 +156,7 @@ create_children(doc_id, [{
 }])
 ```
 
-**无序列表 (block_type=12) / 有序列表 (block_type=13)**：
+**Bulleted list (block_type=12) / Ordered list (block_type=13)**:
 
 ```python
 create_children(doc_id, [
@@ -161,7 +167,7 @@ create_children(doc_id, [
 ])
 ```
 
-**代码块 (block_type=14)**：
+**Code block (block_type=14)**:
 
 ```python
 create_children(doc_id, [{
@@ -173,7 +179,7 @@ create_children(doc_id, [{
 }])
 ```
 
-**引用 (block_type=15) / 待办 (block_type=17)**：
+**Quote (block_type=15) / Todo (block_type=17)**:
 
 ```python
 create_children(doc_id, [
@@ -185,7 +191,7 @@ create_children(doc_id, [
 ])
 ```
 
-**公式（内嵌在文本中）**：
+**Equations (embedded in text)**:
 
 ```python
 create_children(doc_id, [{
@@ -197,15 +203,15 @@ create_children(doc_id, [{
 }])
 ```
 
-### 布局类 Block
+### Layout blocks
 
-**分割线 (block_type=22)**：
+**Divider (block_type=22)**:
 
 ```python
 create_children(doc_id, [{'block_type': 22, 'divider': {}}])
 ```
 
-**分栏 (block_type=24)**：
+**Grid columns (block_type=24)**:
 
 ```python
 result = create_children(doc_id, [{'block_type': 24, 'grid': {'column_size': 2}}])
@@ -218,9 +224,10 @@ for col_id in col_ids:
     }], block_id=col_id)
 ```
 
-### 表格 (block_type=31) — 三步法
+### Table (block_type=31) — three-step method
 
-**不能直接在 table 块里写内容！** 必须：创建空表 → 取 cell block_id → 往 cell 加子块。
+**Content cannot be written directly inside a table block!** The required
+path is: create an empty table → get cell block_ids → add child blocks to cells.
 
 ```python
 # Step 1: 创建空表（1行2列）
@@ -245,7 +252,7 @@ req = urllib.request.Request(url, data=patch_data, method='PATCH', headers=h)
 json.loads(urllib.request.urlopen(req).read())
 ```
 
-### 图片 (block_type=27) — 三步法
+### Image (block_type=27) — three-step method
 
 ```python
 # Step 1: 创建空图片块
@@ -281,7 +288,7 @@ req = urllib.request.Request(url, data=patch_data, method='PATCH', headers=h)
 json.loads(urllib.request.urlopen(req).read())
 ```
 
-### 文件附件 (block_type=23)
+### File attachment (block_type=23)
 
 ```python
 # Step 1: 创建空文件块（返回的是 View block，其 children[0] 才是 File block）
@@ -299,7 +306,7 @@ req = urllib.request.Request(url, data=patch_data, method='PATCH', headers=h)
 json.loads(urllib.request.urlopen(req).read())
 ```
 
-### 协作者权限管理
+### Collaborator permission management
 
 ```python
 # 添加协作者
@@ -319,7 +326,7 @@ req = urllib.request.Request(url, method='DELETE', headers={'Authorization': f'B
 json.loads(urllib.request.urlopen(req).read())
 ```
 
-### Bitable 基础创建
+### Basic Bitable creation
 
 ```python
 # 创建多维表格
@@ -352,19 +359,22 @@ req = urllib.request.Request(url, data=data, method='POST', headers=h)
 json.loads(urllib.request.urlopen(req).read())
 ```
 
-## 图片尺寸建议
+## Recommended image sizes
 
-插入或生成图片时，按用途选择推荐尺寸，上传前需预处理（缩放/裁剪）到目标尺寸：
+When inserting or generating images, choose the size by use case and preprocess
+(scale/crop) to the target size before uploading:
 
-| 用途 | 推荐宽度 (px) | 推荐高度 (px) | 说明 |
-|------|-------------|-------------|------|
-| 行内小图（图标、logo） | 200-400 | 200-400 | 与正文混排，不宜过大 |
-| 段落配图 | 600-800 | 400-600 | 文档正文中的说明图 |
-| 全宽横幅图 | 900-1200 | 300-500 | 文档顶部或章节分隔 |
-| 数据图表（柱状图/折线图） | 800 | 500-600 | 保持 4:3 或 16:10 比例 |
-| 截图/代码截图 | 800-1000 | 按内容自适应 | 宽度不超过 1000px |
+| Use case | Recommended width (px) | Recommended height (px) | Notes |
+|----------|------------------------|--------------------------|-------|
+| Inline small images (icons, logos) | 200-400 | 200-400 | Mixed with body text, not too large |
+| Paragraph illustrations | 600-800 | 400-600 | Explanatory figures in body text |
+| Full-width banner images | 900-1200 | 300-500 | Document top or section dividers |
+| Data charts (bar/line) | 800 | 500-600 | Keep 4:3 or 16:10 aspect ratio |
+| Screenshots / code screenshots | 800-1000 | content-adaptive | Width not exceeding 1000 px |
 
-**注意**：docx 图片块不支持 API 层面的 width/height 参数，图片以原始像素渲染。必须在上传前将图片缩放到目标尺寸。
+**Note**: docx image blocks do not support API-level width/height parameters;
+images render at original pixel size. Always scale images to the target size
+before uploading.
 
 ```python
 # 示例：上传前缩放图片（需要 Pillow）
@@ -383,36 +393,51 @@ image_bytes = resize_image('{image_path}', max_width=800, max_height=600)
 
 ## Common Pitfalls
 
-1. **表格不能直接写内容** → 必须走"创建空表 → 获取 cell block_id → 往 cell 加子块"三步路径。直接在 table 块的 elements 里写内容会被忽略或报错。
+1. **Tables cannot take content directly** → must follow the "create empty
+table → get cell block_id → add child blocks to cells" three-step path.
+Writing content directly into table elements is ignored or errors.
 
-2. **图片必须三步创建** → 不能一步创建带图的块。必须：创建空 image 块 → 上传素材获取 file_token → PATCH replace_image。
+2. **Images must be created in three steps** → cannot create an image block in
+one step. Must: create an empty image block → upload material to get file_token
+→ PATCH replace_image.
 
-3. **图片以原始像素渲染** → docx 图片块不支持 API 层面的 width/height 参数。上传前必须将图片预处理到推荐尺寸（参见"图片尺寸建议"章节），否则大图会撑破版面。
+3. **Images render at original pixel size** → docx image blocks do not support
+API-level width/height parameters. Preprocess images to the recommended size
+before uploading (see "Recommended image sizes"), otherwise large images break
+the layout.
 
-4. **文件块返回的是 View block** → `create_children` 返回的 block_type=23 的块是 View block，真正的 File block 在其 `children[0]`。replace_file 要用 File block 的 ID。
+4. **File blocks return a View block** → the block returned by
+`create_children` with block_type=23 is a View block; the real File block is in
+its `children[0]`. replace_file must use the File block ID.
 
-5. **Token 过期** → tenant_access_token 有效期仅 2 小时。长时间操作需缓存 token 并在过期前刷新。
+5. **Token expiry** → tenant_access_token is valid for only 2 hours. Cache the
+token and refresh before expiry for long operations.
 
-6. **频率限制** → 更新块接口限制 3 次/秒/应用。批量创建块时每批最多 50 个 block，嵌套块最多 1000 个。
+6. **Rate limits** → the update-block API limits 3 requests/second/app. Batch
+creation caps at 50 blocks per batch; nested blocks cap at 1000.
 
-7. **分栏/表格自动生成空白块** → Grid 每栏、Table 每个空 cell 会自动生成空 Text 块，填内容后可能需要删除这些空白块。
+7. **Grid/table auto-generate empty blocks** → each Grid column and each empty
+Table cell auto-generates an empty Text block; delete these after filling
+content if needed.
 
-8. **插入表格行/列后不返回新 cell ID** → 需要再次 GET block 信息获取新的 cell block_id。
+8. **Row/column insertion does not return new cell IDs** → GET block info again
+to obtain the new cell block_ids.
 
-9. **Callout (18) / Task (19) 不可用** → 返回 HTTP 400 invalid param。@mention 跨 app open_id 不通用。
+9. **Callout (18) / Task (19) unavailable** → return HTTP 400 invalid param.
+@mention across apps with open_id is not universal.
 
 ## Verification Checklist
 
-- [ ] Frontmatter `name` 为小写+连字符，≤64 字符
-- [ ] `description` 以 "Use when" 开头，≤1024 字符
-- [ ] 文件路径匹配 `feishu/feishu-docx-api/SKILL.md`
-- [ ] Token 获取代码可运行（替换 {app_id}/{app_secret} 后）
-- [ ] 创建文档返回 document_id
-- [ ] 各 block_type 编号正确（Text=2, H1=3, H2=4, H3=5, Bullet=12, Ordered=13, Code=14, Quote=15, Todo=17, Divider=22, Grid=24, Image=27, File=23, Table=31）
-- [ ] 表格创建走三步路径（空表 → cell → 子块）
-- [ ] 图片创建走三步路径（空块 → 上传 → replace_image）
-- [ ] 图片上传前已按用途缩放到推荐尺寸（参见"图片尺寸建议"章节）
-- [ ] 文件附件使用 File block ID（非 View block ID）进行 replace
-- [ ] 协作者权限 API 的 `type=docx` 查询参数已包含
-- [ ] 无硬编码凭据（APP_ID/APP_SECRET 使用占位符）
-- [ ] `related_skills` 双向一致（feishu-bitable-api 和 feishu-sheets-api 也引用了本技能）
+- [ ] Frontmatter `name` lowercase+hyphens, ≤64 chars
+- [ ] `description` starts with "Use when", ≤1024 chars
+- [ ] File path matches `feishu/feishu-docx-api/SKILL.md`
+- [ ] Token retrieval code runnable (after substituting {app_id}/{app_secret})
+- [ ] Document creation returns document_id
+- [ ] block_type numbers correct (Text=2, H1=3, H2=4, H3=5, Bullet=12, Ordered=13, Code=14, Quote=15, Todo=17, Divider=22, Grid=24, Image=27, File=23, Table=31)
+- [ ] Table creation follows the three-step path (empty table → cells → child blocks)
+- [ ] Image creation follows the three-step path (empty block → upload → replace_image)
+- [ ] Images pre-scaled to the recommended size before uploading (see "Recommended image sizes")
+- [ ] File attachments use the File block ID (not the View block ID) for replace
+- [ ] Collaborator permission API includes the `type=docx` query parameter
+- [ ] No hard-coded credentials (APP_ID/APP_SECRET use placeholders)
+- [ ] `related_skills` bidirectionally consistent (feishu-bitable-api and feishu-sheets-api also reference this skill)
