@@ -9,7 +9,7 @@ description: >
   (XP-CLR). Supports both high-coverage (GATK/bcftools) and low-coverage
   (ANGSD) paths. For single-sample variant calling use variant-calling directly.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -21,37 +21,38 @@ metadata:
 
 ## Overview
 
-本技能是 **路由/编排层**——它不重新实现变异检测或群体统计算法，而是将
-`variant-calling`、`population-genetics`、`seaborn`、`matplotlib` 等子技能
-串联为完整的群体基因组学分析流水线。
+This skill is a **router/orchestration layer** — it does not re-implement
+variant detection or population statistics but chains `variant-calling`,
+`population-genetics`, `seaborn`, `matplotlib` and other sub-skills into a
+complete population genomics analysis pipeline.
 
-核心编排：
+Core orchestration:
 
 ```
 variant calling → VCF filtering → structure (PCA + ADMIXTURE) → diversity (pi, He) → Fst → selection (XP-CLR) → figures
 ```
 
-两条上游路径：
-- **Path A**：从多样本 BAM/CRAM 开始（完整流程）
-- **Path B**：从已有 VCF 开始（跳过变异检测）
+Two upstream paths:
+- **Path A**: starting from multi-sample BAM/CRAM (complete workflow)
+- **Path B**: starting from an existing VCF (skip variant calling)
 
-Path A 内部根据覆盖度自动降级：
-- 覆盖度 ≥ 5x → GATK/bcftools 标准路径
-- 覆盖度 < 5x → ANGSD 基因型似然路径
+Path A degrades automatically by coverage:
+- Coverage ≥ 5x → GATK/bcftools standard path
+- Coverage < 5x → ANGSD genotype-likelihood path
 
 ## When to Use
 
-- 多样本 BAM/CRAM + 参考基因组，需要群体水平分析
-- 已有多样本 VCF，需要群体结构/多样性/分化/选择信号
-- 需要端到端可重复的群体基因组学流程
-- 需要比较不同群体间的遗传差异
+- Multi-sample BAM/CRAM + reference genome, population-level analysis needed
+- Existing multi-sample VCF, needing structure/diversity/differentiation/selection signals
+- End-to-end reproducible population genomics workflow
+- Comparing genetic differences across populations
 
-**不适用于：**
-- 单样本变异检测（直接使用 `variant-calling`）
-- 纯 GWAS 关联分析（直接使用 PLINK2）
-- 单细胞数据（不适用）
-- 仅做系统发育树（使用 `phylogenetics`）
-- 仅做多样性计算无需完整流程（直接使用 `population-genetics`）
+**Not suitable for:**
+- Single-sample variant calling (use `variant-calling` directly)
+- Pure GWAS association analysis (use PLINK2 directly)
+- Single-cell data
+- Phylogenetic tree only (use `phylogenetics`)
+- Diversity calculation without the full workflow (use `population-genetics` directly)
 
 ## Pipeline Architecture
 
@@ -92,20 +93,20 @@ flowchart TD
 ```
 {output_dir}/
 ├── vcf/
-│   ├── merged.vcf.gz              ← Step 1 产出
-│   └── filtered.vcf.gz            ← Step 2 产出
+│   ├── merged.vcf.gz              ← Step 1 output
+│   └── filtered.vcf.gz            ← Step 2 output
 ├── structure/
 │   ├── pca.eigenvec               ← Step 3: PLINK2 PCA
 │   ├── admixture.K{2-10}.Q       ← Step 3: ADMIXTURE
-│   └── cv_error.tsv              ← Step 3: K 选择
+│   └── cv_error.tsv              ← Step 3: K selection
 ├── diversity/
-│   ├── pi_per_pop.tsv            ← Step 4: 群体 π
+│   ├── pi_per_pop.tsv            ← Step 4: population π
 │   └── heterozygosity.tsv        ← Step 4: He/Ho
 ├── fst/
-│   └── pairwise_fst.tsv          ← Step 5: Fst 矩阵
+│   └── pairwise_fst.tsv          ← Step 5: Fst matrix
 ├── selection/
-│   ├── xpclr_results.txt          ← Step 6: XP-CLR 原始结果
-│   └── xpclr_candidates.tsv      ← Step 6: top 1% 候选区域
+│   ├── xpclr_results.txt          ← Step 6: XP-CLR raw results
+│   └── xpclr_candidates.tsv      ← Step 6: top 1% candidate regions
 └── figures/
     ├── pca_plot.pdf
     ├── admixture_bar.pdf
@@ -124,18 +125,20 @@ mamba create -n popgen-pipeline -y \
 mamba activate popgen-pipeline
 ```
 
-> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
+> Install all dependencies via bioconda + conda-forge to avoid conda/pip mixing
+> dependency conflicts.
 
 ## Workflow
 
-### Path A: From BAM（完整流程）
+### Path A: From BAM (complete workflow)
 
-#### Step 1. 变异检测
+#### Step 1. Variant calling
 
-调用 `variant-calling` 技能，产出多样本合并 VCF。
+Call the `variant-calling` skill to produce a multi-sample merged VCF.
 
-> **BAM 来源**：Path A 的输入 BAM 可由软件层技能 `reads-alignment`（BWA-MEM2）
-> 对 clean FASTQ 比对产出；已有 BAM 时可直接从本步开始。
+> **BAM source**: the input BAM for Path A can be produced by the software-layer
+> skill `reads-alignment` (BWA-MEM2) from clean FASTQ; skip this step if BAM
+> files already exist.
 
 ```bash
 # 覆盖度评估（决定走 GATK 还是 ANGSD）
@@ -170,9 +173,9 @@ angsd -bam bam_list.txt -GL 2 -doGlf 2 -doMaf 1 -SNP_pval 1e-6 \
 # 下游多样性/Fst 需要用 ANGSD 配套工具（realSFS / ngsFst）而非 vcftools
 ```
 
-#### Step 2. VCF 过滤
+#### Step 2. VCF filtering
 
-调用 `population-genetics` 技能的过滤部分。
+Call the filtering part of the `population-genetics` skill.
 
 ```bash
 # 2a. 质量过滤
@@ -202,7 +205,7 @@ plink2 --bfile vcf/filtered --recode vcf.gz --out vcf/filtered
 bcftools index vcf/filtered.vcf.gz
 ```
 
-#### Step 3. 群体结构
+#### Step 3. Population structure
 
 ```bash
 # 3a. PCA（PLINK2）
@@ -226,12 +229,12 @@ grep -h "CV" structure/admixture_K*.log | \
   awk '{gsub(/[()=K]/, "", $3); print $3, $5}' > structure/cv_error.tsv
 ```
 
-群体数路由：
-- 群体 ≥ 3：PCA + ADMIXTURE K=2-10
-- 群体 = 2：PCA + XP-CLR（跳过 ADMIXTURE）
-- 群体 = 1：仅做多样性，跳过本步骤
+Population count routing:
+- Populations ≥ 3: PCA + ADMIXTURE K=2-10
+- Populations = 2: PCA + XP-CLR (skip ADMIXTURE)
+- Populations = 1: diversity only, skip this step
 
-#### Step 4. 遗传多样性
+#### Step 4. Genetic diversity
 
 ```bash
 # 按群体计算核苷酸多样性 π
@@ -257,7 +260,7 @@ python scripts/aggregate_diversity.py \
   --output diversity/pi_per_pop.tsv
 ```
 
-#### Step 5. 群体分化
+#### Step 5. Population differentiation
 
 ```bash
 # 逐对群体计算 Weir & Cockerham Fst
@@ -294,7 +297,7 @@ print(fst_df)
 "
 ```
 
-#### Step 6. 选择信号
+#### Step 6. Selection signals
 
 ```bash
 # XP-CLR（需要两个群体）
@@ -321,7 +324,7 @@ print(f'Top 1% candidates: {len(candidates)} regions (threshold={threshold:.2f})
 "
 ```
 
-#### Step 7. 可视化
+#### Step 7. Visualization
 
 ```python
 # 7a. PCA 散点图（seaborn）
@@ -373,9 +376,9 @@ fig, ax = plt.subplots(figsize=(14, 5))
 fig.savefig("figures/manhattan_xpclr.pdf", bbox_inches="tight")
 ```
 
-### Path B: From VCF（快速路径）
+### Path B: From VCF (fast path)
 
-已有多样本 VCF 时，跳过 Step 1，直接从 Step 2 开始。
+With an existing multi-sample VCF, skip Step 1 and start from Step 2.
 
 ```bash
 # 输入验证
@@ -531,52 +534,62 @@ if __name__ == "__main__":
 
 ## Common Pitfalls
 
-1. **MAF 过滤后 SNP < 5K** → 将 MAF 从 0.05 放宽到 0.01；若仍不足，检查样本量和测序深度。
-2. **ADMIXTURE 未做 LD pruning** → 必须先 `plink2 --indep-pairwise 50 5 0.2`，否则连锁位点导致祖先成分估计偏差。
-3. **K 选择只看 K=2** → 跑 K=2-10，取 CV error 最小值对应的 K。CV error 平台期时选最小 K。
-4. **π 异常偏高 (>0.05)** → 检查群体定义是否混入了不同物种或高度分化的亚群。
-5. **Fst 矩阵不对称** → 检查 pop.map 是否有样本重复或群体标签错误。
-6. **低覆盖度 (<5x) 用 GATK** → 切换 ANGSD 路径，基于基因型似然而非硬调用基因型。
-7. **XP-CLR 无信号** → 检查群体分化是否足够（pairwise Fst > 0.05）；分化不足时 XP-CLR 无统计力。
-8. **未校正多重检验** → Fst/XP-CLR 用 top 1% 经验阈值而非固定 p 值 cutoff。
-9. **样本量 < 5/群体** → 警告用户统计力不足；仅做多样性分析，跳过 ADMIXTURE 和 XP-CLR。
-10. **VCF 未索引** → `bcftools index` 后再继续，否则 vcftools 随机访问失败。
+1. **SNP < 5K after MAF filtering** → relax MAF from 0.05 to 0.01; if still
+   insufficient, check sample size and sequencing depth.
+2. **ADMIXTURE without LD pruning** → must run `plink2 --indep-pairwise 50 5 0.2`
+   first, otherwise linked loci bias ancestry estimates.
+3. **K selection looking only at K=2** → run K=2-10 and pick the K with minimum
+   CV error. On a plateau, choose the smallest K.
+4. **Abnormally high π (>0.05)** → check whether the population definition
+   mixes different species or strongly diverged subpopulations.
+5. **Asymmetric Fst matrix** → check pop.map for duplicate samples or wrong
+   population labels.
+6. **GATK on low coverage (<5x)** → switch to the ANGSD path based on genotype
+   likelihoods instead of hard genotype calls.
+7. **No XP-CLR signal** → check whether differentiation is sufficient (pairwise
+   Fst > 0.05); XP-CLR has no statistical power when differentiation is weak.
+8. **No multiple-testing correction** → Fst/XP-CLR use the top 1% empirical
+   threshold instead of a fixed p-value cutoff.
+9. **Sample size < 5 per population** → warn the user about insufficient power;
+   run diversity analysis only, skip ADMIXTURE and XP-CLR.
+10. **VCF not indexed** → run `bcftools index` first, otherwise vcftools random
+    access fails.
 
 ## Verification Checklist
 
-### Pipeline 启动前
+### Before pipeline launch
 
-- [ ] BAM 文件有索引（.bai），`samtools quickcheck` 通过
-- [ ] 参考基因组有索引（.fai + .dict）
-- [ ] 群体映射文件（pop.map）格式正确（样本名\t群体名）
-- [ ] 每群体至少 3 个样本（< 3 时警告）
+- [ ] BAM files indexed (.bai), `samtools quickcheck` passes
+- [ ] Reference genome indexed (.fai + .dict)
+- [ ] Population mapping file (pop.map) format correct (sample\tpopulation)
+- [ ] At least 3 samples per population (warn if < 3)
 
-### 变异检测后（Path A）
+### After variant calling (Path A)
 
-- [ ] SNP 数 > 10K
-- [ ] 样本缺失率 < 20%
-- [ ] 杂合/纯合比例在合理范围
+- [ ] SNP count > 10K
+- [ ] Sample missingness < 20%
+- [ ] Heterozygous/homozygous ratio within a reasonable range
 
-### 过滤后
+### After filtering
 
-- [ ] 保留 SNP > 5K
-- [ ] LD pruning 已完成（`ld_pruned.prune.in` 存在）
-- [ ] PLINK bed/bim/fam 文件齐全
+- [ ] Retained SNP count > 5K
+- [ ] LD pruning done (`ld_pruned.prune.in` exists)
+- [ ] PLINK bed/bim/fam files complete
 
-### 结构分析后
+### After structure analysis
 
-- [ ] PCA 前 2 轴解释方差 > 10%
-- [ ] ADMIXTURE CV error 在 K=2-10 有明确最小值
-- [ ] 群体 ≥ 3 时 ADMIXTURE 已运行
+- [ ] PCA first 2 axes explain > 10% variance
+- [ ] ADMIXTURE CV error has a clear minimum in K=2-10
+- [ ] ADMIXTURE run when populations ≥ 3
 
-### 多样性/分化后
+### After diversity/differentiation
 
-- [ ] π 在 0.001-0.05 范围
-- [ ] Fst 矩阵对称（Fst_AB ≈ Fst_BA）
-- [ ] 群体 = 2 时 XP-CLR 已运行
+- [ ] π within 0.001-0.05
+- [ ] Fst matrix symmetric (Fst_AB ≈ Fst_BA)
+- [ ] XP-CLR run when populations = 2
 
-### 最终
+### Final
 
-- [ ] 所有图表 PDF 已生成（pca, admixture, fst, manhattan）
-- [ ] 关键参数记录在日志中（MAF 阈值、K 值、Fst 窗口大小）
-- [ ] 输出目录结构完整
+- [ ] All figure PDFs generated (pca, admixture, fst, manhattan)
+- [ ] Key parameters recorded in logs (MAF threshold, K value, Fst window size)
+- [ ] Output directory structure complete

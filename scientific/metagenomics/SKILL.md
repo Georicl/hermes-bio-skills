@@ -7,7 +7,7 @@ description: >
   eDNA metabarcoding, and functional profiling with HUMAnN3. Covers sample QC,
   denoising, chimera removal, taxonomy assignment, and community composition analysis.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,41 +19,42 @@ metadata:
 
 ## Overview
 
-宏基因组学分析技能，覆盖扩增子测序（16S/18S/ITS/12S）和鸟枪法宏基因组两条主流工作流程。
+Metagenomics analysis covering two mainstream workflows: amplicon sequencing
+(16S/18S/ITS/12S) and shotgun metagenomics.
 
-| 工作流 | 数据类型 | 核心工具 | 输出 |
-|--------|---------|---------|------|
-| A. 扩增子 | 16S/18S/ITS amplicon | QIIME2 + DADA2 | ASV 表 + 分类注释 + 多样性 |
-| B. 鸟枪法 | shotgun metagenomics | Kraken2 + Bracken | 物种丰度谱 |
-| B-alt | shotgun metagenomics | MetaPhlAn | 种水平标记基因谱 |
-| C. 功能分析 | shotgun metagenomics | HUMAnN3 | 通路/基因家族丰度 |
+| Workflow | Data type | Core tools | Output |
+|----------|-----------|------------|--------|
+| A. Amplicon | 16S/18S/ITS amplicon | QIIME2 + DADA2 | ASV table + taxonomy + diversity |
+| B. Shotgun | shotgun metagenomics | Kraken2 + Bracken | species abundance profile |
+| B-alt | shotgun metagenomics | MetaPhlAn | species-level marker gene profile |
+| C. Functional | shotgun metagenomics | HUMAnN3 | pathway/gene family abundance |
 
-**核心场景：**
-- 水生微生物组分析（水柱、沉积物、生物膜、肠道）
-- eDNA 宏条形码监测（鱼类 12S、无脊椎动物 COI）
-- 环境梯度的群落组成比较（淡水 vs 海水、水深梯度）
-- 低生物量样本的污染控制与去污染
-- 物种水平的宏基因组 profiling（MetaPhlAn marker genes）
+**Core scenarios:**
+- Aquatic microbiome analysis (water column, sediment, biofilm, gut)
+- eDNA metabarcoding monitoring (fish 12S, invertebrate COI)
+- Community composition comparison along environmental gradients (freshwater vs seawater, depth gradients)
+- Contamination control and decontamination of low-biomass samples
+- Species-level metagenomic profiling (MetaPhlAn marker genes)
 
 ## When to Use
 
-- 需要对 16S/18S/ITS 扩增子数据进行 ASV 推断和分类学注释
-- 使用 QIIME2 框架进行群落多样性分析（Alpha/Beta diversity）
-- 对鸟枪法宏基因组 reads 进行物种分类（Kraken2 k-mer 方法）
-- 需要种水平的宏基因组丰度估计（MetaPhlAn 标记基因方法）
-- eDNA 环境样本的宏条形码分析（水体、沉积物、生物膜）
-- 功能通路分析（HUMAnN3，从 shotgun 数据推断代谢功能）
+- ASV inference and taxonomic annotation of 16S/18S/ITS amplicon data
+- Community diversity analysis with the QIIME2 framework (Alpha/Beta diversity)
+- Species classification of shotgun metagenomic reads (Kraken2 k-mer method)
+- Species-level metagenomic abundance estimation (MetaPhlAn marker gene method)
+- Metabarcoding analysis of eDNA environmental samples (water, sediment, biofilm)
+- Functional pathway analysis (HUMAnN3, inferring metabolic function from shotgun data)
 
-**不适用于：**
-- 群落多样性的统计检验与排序可视化（使用 `scikit-bio` skill）
-- 系统发育树构建与物种界定（使用 `phylogenetics` skill）
-- 单基因组组装与注释（使用 metagenome-assembled genome 专用工具如 MetaBAT2）
-- 转录组差异表达分析（使用 `pydeseq2` / `bulk-rnaseq` skill）
-- 群体遗传学分析（Fst、STRUCTURE 等，使用 `biopython` skill）
+**Not suitable for:**
+- Statistical testing and ordination visualization of community diversity (use the `scikit-bio` skill)
+- Phylogenetic tree building and species delimitation (use the `phylogenetics` skill)
+- Single-genome assembly and annotation (use MAG-specific tools such as MetaBAT2)
+- Transcriptome differential expression analysis (use `pydeseq2` / `bulk-rnaseq` skills)
+- Population genetics analysis (Fst, STRUCTURE, etc., use the `biopython` skill)
 
 ## Installation
 
-### QIIME2 环境（独立 conda 环境，与其他分析隔离）
+### QIIME2 environment (dedicated conda environment, isolated from other analyses)
 
 ```bash
 # QIIME2 2024.x 版本（根据官方最新发行版调整版本号）
@@ -70,7 +71,7 @@ mamba activate qiime2
 qiime info
 ```
 
-### Kraken2 + MetaPhlAn 环境
+### Kraken2 + MetaPhlAn environment
 
 ```bash
 mamba create -n metagenomics -y \
@@ -86,7 +87,7 @@ metaphlan --version
 humann --version
 ```
 
-### Python 辅助分析包
+### Python auxiliary packages
 
 ```bash
 # 追加到 metagenomics 环境中
@@ -94,12 +95,12 @@ mamba install -n metagenomics -y -c conda-forge \
   pandas polars matplotlib seaborn scikit-bio biom-format
 ```
 
-**注意事项：**
-- QIIME2 必须用独立 conda 环境，不要与其他工具混装
-- Kraken2 分类数据库需单独下载（标准库 ~50 GB，精简库 ~8 GB）
-- MetaPhlAn 首次运行会自动下载标记基因数据库（~2 GB）
+**Notes:**
+- QIIME2 must use a dedicated conda environment, not mixed with other tools
+- Kraken2 classification databases must be downloaded separately (standard ~50 GB, mini ~8 GB)
+- MetaPhlAn auto-downloads its marker gene database on first run (~2 GB)
 
-### 参考数据库下载
+### Reference database download
 
 ```bash
 # Kraken2 标准库（~50 GB，含细菌/古菌/病毒/人类；精简版用 --download-library 子集）
@@ -117,27 +118,29 @@ bracken-build -d $HOME/kraken2_db -t 8 -k 35 -l 150
 metaphlan --install --index mpa_vOct22_CHOCOPhlAnSGB_202403
 ```
 
-> 数据库路径在使用时通过 `--db` 参数指定；同一台服务器只需下载一次，多项目复用。
-- eDNA 分析建议构建本地物种参考数据库以提高分类精度
+> Database paths are specified via the `--db` parameter at runtime; download once
+> per server and reuse across projects.
+- For eDNA analysis, building a local species reference database is recommended
+  to improve classification accuracy
 
 ## Workflow
 
-### 决策路由
+### Decision routing
 
-| 场景 | 推荐工作流 | 关键工具 |
-|------|-----------|---------|
-| 16S/18S 扩增子，物种组成分析 | Workflow A | QIIME2 + DADA2 |
-| 鸟枪法宏基因组，快速分类 | Workflow B | Kraken2 + Bracken |
-| 鸟枪法，种水平丰度估计 | Workflow B-alt | MetaPhlAn |
-| eDNA 宏条形码（环境样本） | Workflow A + 自定义 DB | QIIME2 + DADA2 + custom reference |
-| 功能通路分析（从 shotgun 数据） | Workflow C | HUMAnN3 |
-| 12S rRNA 鱼类 eDNA | Workflow A + 12S DB | QIIME2 + DADA2 + fish reference |
+| Scenario | Recommended workflow | Key tool |
+|----------|---------------------|----------|
+| 16S/18S amplicon, community composition | Workflow A | QIIME2 + DADA2 |
+| Shotgun metagenomics, fast classification | Workflow B | Kraken2 + Bracken |
+| Shotgun, species-level abundance | Workflow B-alt | MetaPhlAn |
+| eDNA metabarcoding (environmental samples) | Workflow A + custom DB | QIIME2 + DADA2 + custom reference |
+| Functional pathway analysis (from shotgun) | Workflow C | HUMAnN3 |
+| 12S rRNA fish eDNA | Workflow A + 12S DB | QIIME2 + DADA2 + fish reference |
 
 ---
 
-### Workflow A: 扩增子测序分析（QIIME2 + DADA2）
+### Workflow A: Amplicon sequencing analysis (QIIME2 + DADA2)
 
-#### Step A1: 数据导入与质控
+#### Step A1: Data import and QC
 
 ```bash
 # 激活 QIIME2 环境
@@ -164,7 +167,7 @@ qiime demux summarize \
 # 根据质量分布确定 DADA2 截断长度
 ```
 
-#### Step A2: DADA2 去噪与 ASV 推断
+#### Step A2: DADA2 denoising and ASV inference
 
 ```bash
 # DADA2 denoise-paired（ paired-end 数据）
@@ -192,17 +195,17 @@ qiime feature-table summarize \
   --o-visualization feature-table-summary.qzv
 ```
 
-**DADA2 关键参数说明：**
+**DADA2 key parameters:**
 
-| 参数 | 含义 | 建议值 |
-|------|------|--------|
-| `--p-trunc-len-f` | 正向 reads 截断长度 | 质量下降到 Q20 的位置 |
-| `--p-trunc-len-r` | 反向 reads 截断长度 | 质量下降到 Q20 的位置 |
-| `--p-trim-left-f/r` | 去除引物序列 | 引物长度（如 19/20） |
-| `--p-max-ee-f/r` | 最大期望错误数 | 默认 2.0，低质量数据可调为 3.0 |
-| `--p-n-threads` | 并行线程数 | CPU 核数 |
+| Parameter | Meaning | Recommended value |
+|-----------|---------|-------------------|
+| `--p-trunc-len-f` | Forward read truncation length | position where quality drops to Q20 |
+| `--p-trunc-len-r` | Reverse read truncation length | position where quality drops to Q20 |
+| `--p-trim-left-f/r` | Primer trimming | primer length (e.g. 19/20) |
+| `--p-max-ee-f/r` | Maximum expected errors | default 2.0; relax to 3.0 for low-quality data |
+| `--p-n-threads` | Parallel threads | CPU core count |
 
-#### Step A3: 分类学注释
+#### Step A3: Taxonomic annotation
 
 ```bash
 # 下载预训练的 SILVA 分类器（16S 数据）
@@ -228,7 +231,7 @@ qiime taxa filter-table \
   --o-filtered-table feature-table-filtered.qza
 ```
 
-#### Step A4: 多样性分析
+#### Step A4: Diversity analysis
 
 ```bash
 # 核心多样性指标（一站式计算）
@@ -257,7 +260,7 @@ qiime diversity beta-group-significance \
   --o-visualization core-metrics-results/bray-curtis-habitat-significance.qzv
 ```
 
-#### Step A5: 差异丰度分析（ANCOM-BC）
+#### Step A5: Differential abundance analysis (ANCOM-BC)
 
 ```bash
 # ANCOM-BC：处理组成数据的差异丰度检验
@@ -276,9 +279,9 @@ qiime composition ancom \
 
 ---
 
-### Workflow B: 鸟枪法宏基因组（Kraken2 + Bracken）
+### Workflow B: Shotgun metagenomics (Kraken2 + Bracken)
 
-#### Step B1: reads 质控
+#### Step B1: Read QC
 
 ```bash
 # fastp：快速质控（去接头、质量过滤、去重复）
@@ -298,7 +301,7 @@ fastp \
 multiqc . -o multiqc_output/
 ```
 
-#### Step B2: Kraken2 分类
+#### Step B2: Kraken2 classification
 
 ```bash
 # 构建 Kraken2 数据库（首次使用）
@@ -319,7 +322,7 @@ kraken2 \
 # 批量处理：用 for 循环遍历所有样本，替换文件名变量即可
 ```
 
-#### Step B3: Bracken 丰度估计
+#### Step B3: Bracken abundance estimation
 
 ```bash
 # Bracken：从 Kraken2 结果重新估计物种丰度
@@ -371,7 +374,7 @@ print(top20)
 
 ---
 
-### Workflow B-alt: MetaPhlAn 种水平 Profiling
+### Workflow B-alt: MetaPhlAn species-level profiling
 
 ```bash
 # MetaPhlAn：基于标记基因的种水平分析（比 Kraken2 更精确的种水平分辨率）
@@ -412,7 +415,7 @@ print(f"过滤后保留 {species_filtered.shape[0]} 个高丰度物种")
 
 ---
 
-### Workflow C: 功能分析（HUMAnN3 概览）
+### Workflow C: Functional analysis (HUMAnN3 overview)
 
 ```bash
 # HUMAnN3：从 shotgun 数据推断功能通路和基因家族丰度（依赖 MetaPhlAn）
@@ -430,7 +433,7 @@ humann_rename_table --input all_pathabundance.tsv --output pathabundance_kegg.ts
 
 ---
 
-### 自定义参考数据库（eDNA 分析）
+### Custom reference database (eDNA analysis)
 
 ```python
 import subprocess
@@ -458,7 +461,7 @@ print("自定义 12S 鱼类分类器构建完成")
 
 ---
 
-### eDNA 样本的特殊处理
+### Special handling of eDNA samples
 
 ```python
 import polars as pl
@@ -504,7 +507,7 @@ clean_table.write_csv("feature_table_decontaminated.csv")
 
 ---
 
-### 物种丰度可视化
+### Species abundance visualization
 
 ```python
 import matplotlib.pyplot as plt
@@ -538,28 +541,28 @@ plot_top_species_stacked(abundance, top_n=20, output_path="species_composition.p
 
 ## Common Pitfalls
 
-1. **DADA2 截断长度设置不当** --> 截断过短会丢失有效序列，过长则保留低质量碱基导致 ASV 数量虚高。必须根据 `demux-summary.qzv` 的质量分布图确定 Q20 下降点
-2. **引物未去除直接运行 DADA2** --> 引物序列会干扰去噪和嵌合体检测。使用 `--p-trim-left-f/r` 参数或先运行 `cutadapt`
-3. **Kraken2 数据库与样本来源不匹配** --> 标准数据库缺少水生环境特有物种，eDNA 分析需补充本地参考序列或使用专用数据库（如 MIDORI2 for 12S）
-4. **未设置阴性对照** --> eDNA 和低生物量样本极易受试剂和环境污染。field blank 和 extraction blank 是必须的，用于后续去污染过滤
-5. **Bracken 丰度估计时 reads 长度参数错误** --> `-l` 参数应与实际 reads 长度匹配，错误设置会导致丰度估计偏差
-6. **MetaPhlAn 对非模式生物覆盖不足** --> MetaPhlAn 的标记基因数据库偏向已知模式物种，水生环境中的未培养微生物可能被遗漏。与 Kraken2 互补使用
-7. **rarefaction 深度选择不当** --> 深度过低丢失信息，过高排除大量样本。应在 `feature-table-summary` 中查看各样本测序量，选择覆盖大部分样本的合理深度
-8. **组成数据的统计检验** --> ASV 丰度表是组成数据（compositional），直接使用 t-test/ANOVA 会产生假阳性。必须使用 ANCOM-BC 或 ALDEx2 等专为组成数据设计的方法
-9. **Kraken2 confidence 参数默认值偏高** --> 默认 `--confidence 0.2` 对短 reads 可能过严，水生 eDNA 短片段建议调为 `0.05-0.1`
-10. **多工具结果不一致** --> Kraken2（k-mer 方法）和 MetaPhlAn（标记基因方法）在种水平可能有分歧，建议交叉验证并报告两者的一致性
+1. **Inappropriate DADA2 truncation lengths** --> truncating too short loses valid sequences; too long keeps low-quality bases and inflates ASV counts. Determine the Q20 drop point from the quality plots in `demux-summary.qzv`
+2. **Running DADA2 without primer removal** --> primers interfere with denoising and chimera detection. Use `--p-trim-left-f/r` or run `cutadapt` first
+3. **Kraken2 database mismatch with sample origin** --> the standard database lacks aquatic-environment-specific species; eDNA analysis needs local reference sequences or dedicated databases (e.g. MIDORI2 for 12S)
+4. **No negative controls** --> eDNA and low-biomass samples are highly susceptible to reagent and environmental contamination. Field blanks and extraction blanks are mandatory for downstream decontamination filtering
+5. **Wrong read length parameter in Bracken abundance estimation** --> `-l` must match the actual read length; a wrong setting biases abundance estimates
+6. **MetaPhlAn under-coverage for non-model organisms** --> MetaPhlAn's marker gene database is biased toward known model species; uncultured aquatic microbes may be missed. Use complementarily with Kraken2
+7. **Inappropriate rarefaction depth** --> too shallow loses information; too deep excludes many samples. Check per-sample sequencing depths in `feature-table-summary` and pick a depth covering most samples
+8. **Statistical testing of compositional data** --> ASV abundance tables are compositional; direct t-test/ANOVA produces false positives. Use ANCOM-BC or ALDEx2 designed for compositional data
+9. **Kraken2 confidence default too high** --> the default `--confidence 0.2` can be too strict for short reads; for aquatic eDNA short fragments use `0.05-0.1`
+10. **Multi-tool disagreement** --> Kraken2 (k-mer) and MetaPhlAn (marker gene) may disagree at species level; cross-validate and report the concordance of both
 
 ## Verification Checklist
 
-- [ ] DADA2 去噪统计已查看（`denoise-stats.qzv`），filtered/merged 比例合理（通常 > 50% merged）
-- [ ] ASV 表非空，样本总数与实验设计一致
-- [ ] 分类注释覆盖 > 80% 的 ASV（未分类比例过高说明参考数据库不匹配）
-- [ ] 线粒体和叶绿体序列已从 ASV 表中过滤
-- [ ] rarefaction 深度已合理选择并记录
-- [ ] 阴性对照样本已用于去污染过滤（eDNA/低生物量样本）
-- [ ] Kraken2 分类结果中 unclassified 比例已记录（通常 < 30% 为合理）
-- [ ] Bracken 物种丰度表已生成，总和接近 Kraken2 的 classified reads
-- [ ] MetaPhlAn 输出的 UNCLASSIFIED 行比例 < 20%
-- [ ] 差异丰度分析使用了组成数据方法（ANCOM-BC / ALDEx2），非普通统计检验
-- [ ] 多样性分析的 PCoA 图中样本分组与实验假设一致
-- [ ] 所有中间文件和参数已记录，流程可复现
+- [ ] DADA2 denoising stats reviewed (`denoise-stats.qzv`); filtered/merged proportion reasonable (usually > 50% merged)
+- [ ] ASV table non-empty; total sample count consistent with the experimental design
+- [ ] Taxonomic annotation covers > 80% of ASVs (excessive unclassified suggests a reference database mismatch)
+- [ ] Mitochondrial and chloroplast sequences filtered from the ASV table
+- [ ] Rarefaction depth chosen reasonably and recorded
+- [ ] Negative controls used for decontamination filtering (eDNA/low-biomass samples)
+- [ ] Unclassified proportion in Kraken2 results recorded (usually < 30% is reasonable)
+- [ ] Bracken species abundance table generated; total close to Kraken2 classified reads
+- [ ] UNCLASSIFIED row proportion in MetaPhlAn output < 20%
+- [ ] Differential abundance analysis uses compositional methods (ANCOM-BC / ALDEx2), not ordinary statistical tests
+- [ ] PCoA sample grouping consistent with experimental hypotheses
+- [ ] All intermediate files and parameters recorded; workflow reproducible

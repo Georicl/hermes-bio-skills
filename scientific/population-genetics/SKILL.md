@@ -8,7 +8,7 @@ description: >
   (XP-CLR, iHS, PBS concepts), and SNP-based phylogenetics. Handles
   high-heterozygosity genomes and low-coverage data via genotype likelihoods.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -20,67 +20,69 @@ metadata:
 
 ## Overview
 
-群体遗传学分析技能，从 VCF/SNP 数据出发，完成群体结构、遗传多样性、群体分化及选择信号检测。
+Population genetics analysis from VCF/SNP data: population structure, genetic
+diversity, population differentiation, and selection signal detection.
 
-| Step | 操作 | 工具 | 输出 |
-|------|------|------|------|
-| 1 | VCF 过滤 | vcftools / PLINK2 | 质控后的 SNP 集 |
-| 2 | 群体结构 | PLINK2 PCA + ADMIXTURE | 散点图 + Q 矩阵 |
-| 3 | 遗传多样性 | vcftools | nucleotide diversity (pi), He |
-| 4 | 群体分化 | vcftools --weir-fst-pop | pairwise Fst 矩阵 |
-| 5 | 选择检测 | XP-CLR / iHS / PBS | 候选受选区域 |
-| 6 | 系统发育树 | PLINK2 + neighbor-joining | SNP 树 |
+| Step | Operation | Tool | Output |
+|------|-----------|------|--------|
+| 1 | VCF filtering | vcftools / PLINK2 | QC-passed SNP set |
+| 2 | Population structure | PLINK2 PCA + ADMIXTURE | Scatter plots + Q matrix |
+| 3 | Genetic diversity | vcftools | nucleotide diversity (pi), He |
+| 4 | Population differentiation | vcftools --weir-fst-pop | pairwise Fst matrix |
+| 5 | Selection detection | XP-CLR / iHS / PBS | Candidate selected regions |
+| 6 | Phylogenetic tree | PLINK2 + neighbor-joining | SNP tree |
 
-**核心工具：**
-- **vcftools**: VCF 过滤、Fst 计算、LD pruning、等位基因频率统计
-- **PLINK2**: GWAS、PCA、IBD、LD pruning、格式转换
-- **ADMIXTURE**: 群体结构分析（STRUCTURE 的快速替代）
-- **STRUCTURE**: 贝叶斯群体归属（速度慢但为金标准）
-- **ANGSD**: 基于基因型似然值的分析，无需调用基因型（适合低覆盖度数据）
+**Core tools:**
+- **vcftools**: VCF filtering, Fst computation, LD pruning, allele frequency statistics
+- **PLINK2**: GWAS, PCA, IBD, LD pruning, format conversion
+- **ADMIXTURE**: population structure analysis (fast STRUCTURE alternative)
+- **STRUCTURE**: Bayesian population assignment (slow but gold standard)
+- **ANGSD**: genotype-likelihood-based analysis without genotype calling (for low-coverage data)
 
-**核心场景：**
-- 水产物种（鱼、虾、贝、藻）的群体遗传结构解析
-- 野生 vs 养殖群体的遗传多样性比较
-- 地理种群间的分化程度评估
-- 适应性进化与选择信号检测
-- 低覆盖度重测序数据的群体遗传分析
+**Core scenarios:**
+- Population genetic structure of aquatic species (fish, shrimp, shellfish, algae)
+- Genetic diversity comparison between wild and farmed populations
+- Differentiation assessment among geographic populations
+- Adaptive evolution and selection signal detection
+- Population genetics of low-coverage resequencing data
 
-> **绘图说明**：本技能内嵌的 matplotlib 代码用于快速查看中间结果；
-> 出版级图表（PCA 散点图、ADMIXTURE 堆叠条形图、Fst 热图等）请调用软件层技能
-> [`seaborn`](../seaborn/SKILL.md) / [`matplotlib`](../matplotlib/SKILL.md) 或
-> R 版 [`r-ggplot2/pop-structure`](../r-ggplot2/pop-structure/SKILL.md) 实现。
+> **Plotting note**: the matplotlib code embedded in this skill is for quick
+> inspection of intermediate results. For publication-grade figures (PCA scatter
+> plots, ADMIXTURE stacked bars, Fst heatmaps, etc.), call the software-layer
+> skills [`seaborn`](../seaborn/SKILL.md) / [`matplotlib`](../matplotlib/SKILL.md)
+> or the R version [`r-ggplot2/pop-structure`](../r-ggplot2/pop-structure/SKILL.md).
 
 ## When to Use
 
-- 需要从 VCF 文件进行 SNP 质控过滤（MAF、缺失率、LD pruning）
-- 需要分析群体遗传结构（PCA、ADMIXTURE K=2-10）
-- 需要计算群体内遗传多样性指标（nucleotide diversity pi、杂合度 He）
-- 需要计算群体间分化指标（pairwise Fst）
-- 需要检测正选择信号（XP-CLR、iHS、PBS）
-- 需要从 SNP 数据构建系统发育树
-- 低覆盖度数据（<5x）需要基于基因型似然值的分析
+- SNP QC filtering from VCF files (MAF, missingness, LD pruning)
+- Population genetic structure analysis (PCA, ADMIXTURE K=2-10)
+- Within-population genetic diversity metrics (nucleotide diversity pi, heterozygosity He)
+- Between-population differentiation metrics (pairwise Fst)
+- Positive selection signal detection (XP-CLR, iHS, PBS)
+- Building phylogenetic trees from SNP data
+- Genotype-likelihood-based analysis for low-coverage data (<5x)
 
-**不适用于：**
-- 变异检测本身（使用 `variant-calling` skill）
-- BAM/CRAM 文件操作（使用 `pysam` skill）
-- 差异表达分析（使用 `pydeseq2` / `bulk-rnaseq` skill）
-- 系统发育树的可视化与注释（使用 `etetoolkit` skill）
-- 单纯的序列比对与建树（使用 `phylogenetics` skill）
+**Not suitable for:**
+- Variant calling itself (use the `variant-calling` skill)
+- BAM/CRAM file operations (use the `pysam` skill)
+- Differential expression analysis (use `pydeseq2` / `bulk-rnaseq` skills)
+- Phylogenetic tree visualization and annotation (use the `etetoolkit` skill)
+- Sequence-only alignment and tree building (use the `phylogenetics` skill)
 
-### 决策路由
+### Decision routing
 
-| 分析问题 | 推荐工具 |
-|----------|---------|
-| 群体遗传结构 | ADMIXTURE + PLINK PCA |
-| 各群体遗传多样性 | vcftools (pi, He) |
-| 群体间分化程度 | vcftools --weir-fst-pop |
-| 低覆盖度数据 (<5x) | ANGSD |
-| 全基因组关联分析 (GWAS) | PLINK2 |
-| 选择信号检测 | XP-CLR (外部工具) |
+| Analysis question | Recommended tool |
+|-------------------|------------------|
+| Population genetic structure | ADMIXTURE + PLINK PCA |
+| Per-population genetic diversity | vcftools (pi, He) |
+| Between-population differentiation | vcftools --weir-fst-pop |
+| Low-coverage data (<5x) | ANGSD |
+| GWAS | PLINK2 |
+| Selection signal detection | XP-CLR (external tool) |
 
 ## Installation
 
-### Conda 环境（推荐）
+### Conda environment (recommended)
 
 ```bash
 mamba create -n popgen -y \
@@ -92,9 +94,10 @@ mamba create -n popgen -y \
 mamba activate popgen
 ```
 
-> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
+> Install all dependencies via bioconda + conda-forge to avoid conda/pip mixing
+> dependency conflicts.
 
-### 验证安装
+### Verify installation
 
 ```bash
 vcftools --version
@@ -103,15 +106,15 @@ admixture --help | head -3
 angsd 2>&1 | head -5
 ```
 
-**注意事项：**
-- STRUCTURE 在 conda 中可能为旧版本，如需最新版可从 https://web.stanford.edu/group/pritchardlab/structure.html 下载
-- ADMIXTURE 要求输入 PLINK BED 格式，需先用 PLINK2 转换
-- ANGSD 依赖 htslib，conda 安装时会自动处理
-- XP-CLR 需单独安装（不在 bioconda 中），可从 https://github.com/hardingnj/xpclr 获取
+**Notes:**
+- STRUCTURE in conda may be an old version; download the latest from https://web.stanford.edu/group/pritchardlab/structure.html if needed
+- ADMIXTURE requires PLINK BED input; convert with PLINK2 first
+- ANGSD depends on htslib, handled automatically by conda
+- XP-CLR is not in bioconda; obtain it from https://github.com/hardingnj/xpclr
 
 ## Workflow
 
-### Step 1: VCF 过滤（MAF、缺失率、LD pruning）
+### Step 1: VCF Filtering (MAF, missingness, LD pruning)
 
 ```bash
 # --- vcftools 过滤 ---
@@ -145,15 +148,15 @@ plink2 --vcf step3_maf_filtered.recode.vcf \
   --make-bed --out filtered_ldpruned
 ```
 
-**水生生物 MAF 阈值建议：**
+**MAF threshold recommendations for aquatic organisms:**
 
-| 场景 | MAF 阈值 | 说明 |
-|------|---------|------|
-| 高杂合物种（牡蛎、对虾） | 0.01-0.05 | 杂合度 2-5%，过低 MAF 会丢失大量真实变异 |
-| 一般鱼类群体 | 0.05 | 标准阈值 |
-| 近交系或养殖群体 | 0.01 | 遗传多样性低，需更宽松 |
+| Scenario | MAF threshold | Rationale |
+|----------|---------------|-----------|
+| High-heterozygosity species (oyster, shrimp) | 0.01-0.05 | 2-5% heterozygosity; too-low MAF discards many true variants |
+| Ordinary fish populations | 0.05 | Standard threshold |
+| Inbred lines or farmed populations | 0.01 | Low genetic diversity needs a looser threshold |
 
-### Step 2: 群体结构分析（PCA + ADMIXTURE）
+### Step 2: Population Structure (PCA + ADMIXTURE)
 
 ```bash
 # --- PLINK2 PCA ---
@@ -255,7 +258,7 @@ ax.set_title(f"ADMIXTURE K={best_k}"); ax.legend(fontsize=8)
 plt.tight_layout(); plt.savefig(f"admixture_K{best_k}.png", dpi=300); plt.close()
 ```
 
-### Step 3: 遗传多样性（Nucleotide Diversity pi、杂合度）
+### Step 3: Genetic Diversity (Nucleotide Diversity pi, Heterozygosity)
 
 ```bash
 # --- 按群体计算 nucleotide diversity (pi) ---
@@ -313,7 +316,7 @@ plink2 --bfile filtered_ldpruned \
 # F < 0 表示杂合度过高（近交系数为负），F > 0 表示纯合度过高
 ```
 
-### Step 4: 群体分化（Pairwise Fst）
+### Step 4: Population Differentiation (Pairwise Fst)
 
 ```bash
 # --- vcftools 计算 pairwise Fst (Weir & Cockerham 1984) ---
@@ -389,7 +392,7 @@ ax.set_title("Windowed Fst: popA vs popB"); ax.legend()
 plt.tight_layout(); plt.savefig("fst_manhattan.png", dpi=300); plt.close()
 ```
 
-### Step 5: 选择信号检测（XP-CLR、iHS、PBS 概念）
+### Step 5: Selection Signal Detection (XP-CLR, iHS, PBS concepts)
 
 ```bash
 # XP-CLR 双群体复合似然比检测
@@ -453,7 +456,7 @@ pbs_a, pbs_b, pbs_c = calculate_pbs(0.08, 0.12, 0.05)
 print(f"PBS: A={pbs_a:.4f}, B={pbs_b:.4f}, C={pbs_c:.4f}")
 ```
 
-### Step 6: 基于 SNP 的系统发育树
+### Step 6: SNP-Based Phylogenetic Tree
 
 ```bash
 # --- PLINK2 计算遗传距离矩阵 ---
@@ -494,7 +497,7 @@ plt.tight_layout(); plt.savefig("snp_tree.png", dpi=300); plt.close()
 # tree.write("snp_tree.nwk", format="newick")
 ```
 
-### Step 7: 低覆盖度数据（ANGSD 基因型似然值分析）
+### Step 7: Low-Coverage Data (ANGSD Genotype-Likelihood Analysis)
 
 ```bash
 # --- ANGSD：基于基因型似然值的群体遗传分析 ---
@@ -542,24 +545,40 @@ realSFS fst stats fst_popA_popB.fst.idx
 
 ## Common Pitfalls
 
-1. **LD pruning 不充分导致 ADMIXTURE 偏差** → ADMIXTURE 假设 SNP 间独立，未做 LD pruning 会导致近缘群体过度分裂。PLINK2 `--indep-pairwise 50 10 0.2` 是标准参数。
-2. **高杂合物种使用过严 MAF 阈值** → 牡蛎、对虾等杂合度可达 2-5%，MAF=0.05 可能过滤掉 30%+ 的真实变异。建议用 MAF=0.01 并增加样本量补偿。
-3. **缺失率过滤过松** → `--max-missing 0.8` 表示允许 20% 样本缺失，群体比较时建议 0.9（仅 10% 缺失），否则 Fst 估计偏差大。
-4. **ADMIXTURE K 值选择仅依赖 CV error** → CV error 最低点有时过度聚类，应结合 PCA 结果和生物学意义综合判断。若 K=2 与 K=3 的 CV error 差异 <0.01，优先选生物学解释更强的 K。
-5. **窗口化 Fst 中窗口 SNP 数过少** → 窗口内 SNP < 10 时 Fst 估计极不稳定，分析时务必过滤 `N_VARIANTS >= 10` 的窗口。
-6. **STRUCTURE 运行时间过长** → 超过 10,000 SNP 时 STRUCTURE 可能需要数天。优先使用 ADMIXTURE（速度提升 50-100 倍），仅在需要验证 ADMIXTURE 结果时对小数据集运行 STRUCTURE。
-7. **ANGSD 的 -GL 参数选择** → `-GL 1` 使用 SAMtools 似然模型，`-GL 2` 使用 GATK 模型。低覆盖度数据推荐 `-GL 2`，配合 `-doGlf 3` 输出 Beagle 格式供下游分析。
-8. **Fst 值偏高不一定是强分化** → 样本量不对称（如 A 群 n=5, B 群 n=50）会膨胀 Fst 估计。尽量保持各群体样本量均衡（n >= 10）。
+1. **Insufficient LD pruning biases ADMIXTURE** → ADMIXTURE assumes SNP
+   independence; without LD pruning, closely related populations over-split.
+   PLINK2 `--indep-pairwise 50 10 0.2` is the standard parameter.
+2. **Overly strict MAF for high-heterozygosity species** → oysters and shrimp can
+   reach 2-5% heterozygosity; MAF=0.05 may discard 30%+ of true variants. Use
+   MAF=0.01 and compensate with larger sample sizes.
+3. **Missingness filtering too loose** → `--max-missing 0.8` allows 20% sample
+   missingness; for population comparisons prefer 0.9 (only 10% missing),
+   otherwise Fst estimates are strongly biased.
+4. **ADMIXTURE K selection relying on CV error only** → the lowest CV error
+   sometimes over-clusters; combine with PCA results and biological
+   interpretation. If the CV difference between K=2 and K=3 is <0.01, prefer the
+   biologically more interpretable K.
+5. **Too few SNPs in windowed Fst windows** → Fst estimates are very unstable
+   with <10 SNPs per window; always filter windows with `N_VARIANTS >= 10`.
+6. **STRUCTURE runtime too long** → STRUCTURE may take days beyond 10,000 SNPs.
+   Prefer ADMIXTURE (50-100x faster); run STRUCTURE only on small datasets to
+   validate ADMIXTURE results.
+7. **ANGSD -GL parameter choice** → `-GL 1` uses the SAMtools likelihood model,
+   `-GL 2` the GATK model. For low-coverage data prefer `-GL 2` together with
+   `-doGlf 3` (Beagle output) for downstream analysis.
+8. **High Fst does not always mean strong differentiation** → unbalanced sample
+   sizes (e.g. population A n=5, B n=50) inflate Fst. Keep per-population sample
+   sizes as balanced as possible (n >= 10).
 
 ## Verification Checklist
 
-- [ ] VCF 过滤后 SNP 数量合理（检查过滤前后数量变化，不应骤降 >90%）
-- [ ] LD pruning 后的 SNP 集已用于 PCA 和 ADMIXTURE 分析
-- [ ] PCA 图中群体聚类与已知地理/生物学信息一致
-- [ ] ADMIXTURE CV error 曲线已绘制，最优 K 值已标注
-- [ ] 各群体 nucleotide diversity (pi) 值在合理范围（水生动物通常 0.001-0.05）
-- [ ] Pairwise Fst 矩阵已计算，热图已绘制
-- [ ] 窗口化 Fst 已过滤低 SNP 数窗口（N_VARIANTS >= 10）
-- [ ] 选择信号候选区域已标注 top 1% 阈值
-- [ ] 低覆盖度数据使用 ANGSD 而非直接基因型调用
-- [ ] 所有群体样本量已记录且尽量均衡（n >= 10）
+- [ ] SNP count reasonable after VCF filtering (no sudden drop >90% vs unfiltered)
+- [ ] LD-pruned SNP set used for PCA and ADMIXTURE
+- [ ] PCA clustering consistent with known geographic/biological information
+- [ ] ADMIXTURE CV error curve plotted, optimal K annotated
+- [ ] Per-population nucleotide diversity (pi) within a reasonable range (aquatic animals typically 0.001-0.05)
+- [ ] Pairwise Fst matrix computed and heatmap plotted
+- [ ] Windowed Fst filtered for low-SNP windows (N_VARIANTS >= 10)
+- [ ] Selection signal candidate regions annotated with the top 1% threshold
+- [ ] Low-coverage data analyzed with ANGSD instead of direct genotype calling
+- [ ] All population sample sizes recorded and as balanced as possible (n >= 10)

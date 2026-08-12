@@ -9,7 +9,7 @@ description: >
   → figures (seaborn/matplotlib).
   Supports both model and non-model organisms with de novo assembly options.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -21,33 +21,35 @@ metadata:
 
 ## Overview
 
-本技能是 **路由/编排层**——它不重新实现各步骤工具，而是将其他技能串联为
-完整的 bulk RNA-seq 分析流水线。从原始 FASTQ 出发，经质控、比对/定量、
-差异表达、功能富集到发表级可视化，覆盖水生生物研究中常见的非模式生物场景。
+This skill is a **router/orchestration layer** — it does not re-implement the
+per-step tools but chains other skills into a complete bulk RNA-seq analysis
+pipeline. From raw FASTQ through QC, alignment/quantification, differential
+expression, functional enrichment, to publication-grade visualization, covering
+non-model organism scenarios common in aquatic biology research.
 
-核心编排：
+Core orchestration:
 
 ```
 FastQC/trim → align/quant (STAR/Salmon) → counts matrix → FPKM + TMM normalization → DE (pydeseq2) → enrichment (pathway-enrichment) → figures (seaborn/matplotlib)
 ```
 
-两条上游路径：
-- **Path A**：nf-core/rnaseq via Nextflow（推荐，容器化，可重复性最佳）
-- **Path B**：standalone STAR/Salmon（学习、调试、集群受限场景）
+Two upstream paths:
+- **Path A**: nf-core/rnaseq via Nextflow (recommended, containerized, best reproducibility)
+- **Path B**: standalone STAR/Salmon (learning, debugging, cluster-restricted scenarios)
 
 ## When to Use
 
-- 用户有 bulk RNA-seq 原始 FASTQ 数据，需要端到端分析
-- 水生生物转录组研究（鱼类、甲壳类、软体动物、藻类）
-- 非模式生物需要 de novo 组装 + homology-based 注释
-- 需要将多个子技能（pydeseq2、pathway-enrichment 等）编排为流水线
-- 从 nf-core/rnaseq 产出中导入 counts matrix 做下游 Python 分析
+- Bulk RNA-seq raw FASTQ data needs end-to-end analysis
+- Aquatic organism transcriptomics (fish, crustaceans, mollusks, algae)
+- Non-model organisms needing de novo assembly + homology-based annotation
+- Orchestrating sub-skills (pydeseq2, pathway-enrichment, etc.) into a pipeline
+- Importing counts matrices from nf-core/rnaseq outputs for downstream Python analysis
 
-**不适用于：**
-- 单细胞 RNA-seq（使用 Scanpy/Seurat 体系）
-- 已完成差异表达、仅需富集分析（直接使用 `pathway-enrichment`）
-- 纯数据可视化（直接使用 `seaborn` / `matplotlib`）
-- 小 RNA-seq（需要专门的 miRNA 流程）
+**Not suitable for:**
+- Single-cell RNA-seq (use the Scanpy/Seurat ecosystem)
+- DE already done, only enrichment needed (use `pathway-enrichment` directly)
+- Pure data visualization (use `seaborn` / `matplotlib` directly)
+- Small RNA-seq (needs dedicated miRNA pipelines)
 
 ## Pipeline Architecture
 
@@ -74,7 +76,8 @@ flowchart TD
 
 ### Non-Model Organism Branch
 
-当目标物种没有参考基因组时，在 align 之前插入 de novo 分支：
+When the target species has no reference genome, insert the de novo branch
+before alignment:
 
 ```mermaid
 flowchart TD
@@ -101,7 +104,7 @@ flowchart TD
 
 ## Installation
 
-### Conda 环境（统一安装）
+### Conda environment (unified installation)
 
 ```bash
 # 创建 conda 环境，bioconda + conda-forge 统一管理所有依赖
@@ -119,11 +122,14 @@ mamba create -n bulk-rnaseq -y \
 mamba activate bulk-rnaseq
 ```
 
-> **为什么不混用 pip？** 在同一环境中混用 conda 和 pip 容易导致依赖冲突（尤其是 numpy/scipy 等 C 扩展库版本不一致）。所有依赖统一通过 bioconda + conda-forge 安装，保证环境一致性。
+> **Why not mix pip?** Mixing conda and pip in one environment easily causes
+> dependency conflicts (especially inconsistent versions of C extension
+> libraries such as numpy/scipy). Install everything from bioconda +
+> conda-forge for environment consistency.
 
-### 备选：仅 pip 环境（无 conda 时）
+### Alternative: pip-only environment (no conda)
 
-当环境不支持 conda 时，仅安装 Python 胶水层：
+When conda is unavailable, install only the Python glue layer:
 
 ```bash
 python -m venv bulk-rnaseq-env
@@ -131,7 +137,8 @@ source bulk-rnaseq-env/bin/activate
 pip install pydeseq2 gseapy polars pandas seaborn matplotlib biopython pysam
 ```
 
-上游生物信息学工具（STAR、Salmon、FastQC 等）需另行安装（apt/homebrew/brew）。
+Upstream bioinformatics tools (STAR, Salmon, FastQC, etc.) must be installed
+separately (apt/homebrew/brew).
 
 ### nf-core/rnaseq (Path A)
 
@@ -145,12 +152,13 @@ nextflow pull nf-core/rnaseq
 
 ## Workflow
 
-### Path A: nf-core/rnaseq (推荐)
+### Path A: nf-core/rnaseq (recommended)
 
-nf-core/rnaseq 是社区维护的标准化流程，内含 STAR + Salmon 双定量、
-MultiQC 汇总、自动化质控。适合正式项目。
+nf-core/rnaseq is the community-maintained standardized workflow with dual
+STAR + Salmon quantification, MultiQC aggregation, and automated QC. Suitable
+for production projects.
 
-#### 1. 准备 samplesheet
+#### 1. Prepare the samplesheet
 
 ```python
 # scripts/make_samplesheet.py
@@ -183,7 +191,7 @@ def make_samplesheet(fastq_dir: str, output: str, paired: bool = True) -> None:
 make_samplesheet("/data/raw_fastq", "samplesheet.csv")
 ```
 
-#### 2. 运行 nf-core/rnaseq
+#### 2. Run nf-core/rnaseq
 
 ```bash
 # 使用 Docker/Singularity 容器运行（推荐）
@@ -208,7 +216,7 @@ nextflow run nf-core/rnaseq \
   -resume
 ```
 
-#### 3. 导入 nf-core 产出到 Python
+#### 3. Import nf-core outputs into Python
 
 ```python
 # 从 nf-core/rnaseq 的 Salmon 产出中提取 counts matrix
@@ -248,7 +256,7 @@ def import_nfcore_salmon(results_dir: str) -> pl.DataFrame:
 
 ### Path B: Standalone STAR + Salmon
 
-适合学习、调试或集群不支持 Nextflow 的场景。
+Suitable for learning, debugging, or clusters without Nextflow.
 
 #### Step 1-2: QC + Trim
 
@@ -269,7 +277,7 @@ fastp \
   --thread 8
 ```
 
-#### Step 3: STAR 比对
+#### Step 3: STAR alignment
 
 ```bash
 # 构建 STAR 索引（仅首次）
@@ -291,7 +299,7 @@ STAR \
   --twopassMode Basic
 ```
 
-#### Step 3-alt: Salmon 定量（alignment-free）
+#### Step 3-alt: Salmon quantification (alignment-free)
 
 ```bash
 # 构建 Salmon 索引
@@ -313,8 +321,9 @@ salmon quant \
 
 ### Step 4: Build Counts Matrix (Bridge Script)
 
-`scripts/build_counts_matrix.py` 是连接上游定量工具与下游 pydeseq2 的桥梁。
-支持从 STAR `ReadsPerGene.out.tab` 或 Salmon `quant.sf` 产出 counts matrix。
+`scripts/build_counts_matrix.py` bridges upstream quantification tools with
+downstream pydeseq2. Supports building a counts matrix from STAR
+`ReadsPerGene.out.tab` or Salmon `quant.sf` outputs.
 
 ```python
 #!/usr/bin/env python3
@@ -428,26 +437,29 @@ python scripts/build_counts_matrix.py \
   --min-count 10 --min-samples 3
 ```
 
-### Step 4.5: 表达矩阵构建（FPKM → TMM 标准化）
+### Step 4.5: Expression Matrix Construction (FPKM → TMM Normalization)
 
-`build_counts_matrix.py` 产出的 raw counts 矩阵有两类下游消费：
+The raw counts matrix produced by `build_counts_matrix.py` feeds two downstream
+consumers:
 
-- **DEA（pydeseq2）**：直接使用整数 raw counts（见 Step 5）；
-- **表达水平分析（热图、ssGSEA 等）**：需要先转换为 **FPKM**，再做 **TMM 标准化**。
+- **DEA (pydeseq2)**: uses integer raw counts directly (see Step 5);
+- **Expression-level analysis (heatmaps, ssGSEA, etc.)**: convert to **FPKM**
+  first, then apply **TMM normalization**.
 
-定量流程为：**counts → FPKM → TMM 标准化**（FPKM 是表达量定量的标准产出单位，
-同时按基因长度和测序深度归一化；TMM 在此基础上校正文库组成偏差）。
+The quantification flow is: **counts → FPKM → TMM normalization** (FPKM is the
+standard expression unit, normalizing by both gene length and sequencing depth;
+TMM further corrects library composition bias).
 
-#### 1. FPKM 计算
+#### 1. FPKM calculation
 
 ```
 FPKM = counts × 10^9 / (gene_length × total_mapped_reads)
 ```
 
-基因长度来源：
-- featureCounts：输出文件的 `Length` 列（对应 gene_id）；
-- STAR `ReadsPerGene.out.tab`：无长度列，需从 GTF 计算（合并外显子长度）；
-- Salmon：`quant.sf` 的 `Length` 列，聚合到基因级时取最长转录本（或加权平均）。
+Gene length sources:
+- featureCounts: the `Length` column of the output file (per gene_id);
+- STAR `ReadsPerGene.out.tab`: no length column; compute merged exon lengths from the GTF;
+- Salmon: the `Length` column of `quant.sf`; when aggregating to gene level, take the longest transcript (or a weighted average).
 
 ```python
 import polars as pl
@@ -483,12 +495,14 @@ fpkm = counts.with_columns([
 fpkm.write_csv("expression_fpkm_matrix.csv")
 ```
 
-#### 2. TMM 标准化（基于 FPKM）
+#### 2. TMM normalization (based on FPKM)
 
-TMM（Trimmed Mean of M-values）通过计算样本间归一化因子校正文库组成偏差，
-**标准化基于 FPKM 矩阵**。同一基因的 FPKM 与 counts 仅差常数因子
-`1e9/(length × library_size)`，TMM 的 M 值 = log2(x1/x2) 中该常数项相互抵消，
-因此基于 FPKM 计算的 TMM 因子与基于 counts 的标准做法数学等价。
+TMM (Trimmed Mean of M-values) computes per-sample normalization factors to
+correct library composition bias; **normalization is based on the FPKM matrix**.
+The FPKM of a gene differs from its counts only by the constant factor
+`1e9/(length × library_size)`, which cancels out in the TMM M-values
+`log2(x1/x2)`. Therefore the TMM factors computed on FPKM are mathematically
+equivalent to the standard counts-based procedure.
 
 ```r
 # R 实现（推荐，使用 edgeR）
@@ -508,38 +522,43 @@ tmm_fpkm <- sweep(fpkm, 2, norm_factors, "/")
 write.csv(tmm_fpkm, "expression_tmm_fpkm_matrix.csv")
 ```
 
-> Python 环境推荐使用 **rpy2 桥接 edgeR**（与上述 R 实现等价）：
-> `pip install rpy2` 后调用 R 脚本；`tmm` 包（`pip install tmm`）为可选方案，
-> 使用前请先验证其在目标环境可安装且 API 可用，不保证与 edgeR 完全一致。
+> For Python environments, **rpy2 bridging to edgeR** is recommended (equivalent
+> to the R implementation above): `pip install rpy2` and call the R script. The
+> `tmm` package (`pip install tmm`) is an optional alternative — verify it
+> installs and its API works in the target environment first; it is not
+> guaranteed to match edgeR exactly.
 
-#### 3. 输出
+#### 3. Output
 
-| 文件 | 说明 | 下游消费 |
-|------|------|---------|
-| `expression_fpkm_matrix.csv` | FPKM 表达矩阵（长度 + 深度归一化） | 表达水平比较 |
-| `expression_tmm_fpkm_matrix.csv` | TMM 归一化 FPKM | 热图 Scenario A（表达量热图）、ssGSEA、跨样本表达比较 |
+| File | Description | Downstream consumer |
+|------|-------------|---------------------|
+| `expression_fpkm_matrix.csv` | FPKM expression matrix (length + depth normalized) | Expression level comparison |
+| `expression_tmm_fpkm_matrix.csv` | TMM-normalized FPKM | Heatmap Scenario A (expression level heatmap), ssGSEA, cross-sample expression comparison |
 
-> **注意**：DEA（pydeseq2）必须使用整数 raw counts（`counts_matrix.csv`），
-> **不能**使用 FPKM/TMM 矩阵（连续值不符合 PyDESeq2 输入要求）。
-> FPKM/TMM 矩阵仅用于表达水平展示与可视化。
+> **Note**: DEA (pydeseq2) must use integer raw counts (`counts_matrix.csv`),
+> **not** the FPKM/TMM matrices (continuous values violate PyDESeq2 input
+> requirements). The FPKM/TMM matrices are only for expression-level display and
+> visualization.
 
 ### Step 5-7: Downstream Analysis
 
-counts matrix 就绪后，交给下游子技能：
+Once the counts matrix is ready, hand off to downstream sub-skills:
 
-| Step | 调用技能 | 说明 |
-|------|---------|------|
-| 5. DE | `pydeseq2` | 差异表达分析，产出 DE 结果表 |
-| 6. Enrichment | `pathway-enrichment` | GO/KEGG/GSEA 富集分析 |
-| 7. Figures | `seaborn` + `matplotlib` | 火山图、热图、PCA 图等 |
+| Step | Skill to call | Description |
+|------|---------------|-------------|
+| 5. DE | `pydeseq2` | Differential expression analysis, DE result tables |
+| 6. Enrichment | `pathway-enrichment` | GO/KEGG/GSEA enrichment analysis |
+| 7. Figures | `seaborn` + `matplotlib` | Volcano plots, heatmaps, PCA plots, etc. |
 
-详细参数与用法参见各子技能文档：`pydeseq2`、`pathway-enrichment`、`seaborn`、`matplotlib`。
+See the individual skill documents for detailed parameters and usage:
+`pydeseq2`, `pathway-enrichment`, `seaborn`, `matplotlib`.
 
 ## Non-Model Organism Specifics
 
 ### De Novo Transcriptome Assembly (Trinity)
 
-当目标水生物种无参考基因组时，先进行 de novo 转录组组装：
+When the target aquatic species has no reference genome, perform de novo
+transcriptome assembly first:
 
 ```bash
 # Trinity 组装（耗时较长，建议后台运行）
@@ -562,18 +581,19 @@ echo $! > trinity.pid
 busco -i trinity_out/Trinity.fasta -o busco_out/ -l actinopterygii_odb10 -m transcriptome -c 16
 ```
 
-常用 BUSCO lineage 数据集（水生生物）：
+Common BUSCO lineage datasets (aquatic organisms):
 
-| 物种类型 | BUSCO lineage |
-|---------|--------------|
-| 硬骨鱼类 | `actinopterygii_odb10` |
-| 甲壳类 | `arthropoda_odb10` |
-| 软体动物 | `mollusca_odb10` |
-| 藻类 | `chlorophyta_odb10` / `eukaryota_odb10` |
+| Species type | BUSCO lineage |
+|--------------|---------------|
+| Teleost fish | `actinopterygii_odb10` |
+| Crustaceans | `arthropoda_odb10` |
+| Mollusks | `mollusca_odb10` |
+| Algae | `chlorophyta_odb10` / `eukaryota_odb10` |
 
 ### Strandedness Determination
 
-链特异性对 counts 准确性至关重要。Salmon 自动检测 (`-l A`)，STAR 需要手动设置：
+Strandedness is critical for counts accuracy. Salmon auto-detects (`-l A`);
+STAR needs manual configuration:
 
 ```bash
 # 用 Salmon 快速检测链特异性（取一个样本的少量 reads）
@@ -603,60 +623,76 @@ interproscan.sh -i trinity_out/Trinity.fasta.transdecoder_dir/longest_orfs.pep \
 
 ## Common Pitfalls
 
-1. **链特异性参数不匹配** → STAR 比对与 Salmon 定量的 strandness 设置必须一致，否则 counts 错误 30-50%。始终先用 Salmon `-l A` 检测。
-2. **非模式生物 gene_id 混乱** → de novo 组装的 transcript ID 格式不统一（Trinity: `TRINITY_DN...`），需在 `build_counts_matrix.py` 阶段统一处理。
-3. **nf-core/rnaseq 的 genome 参数** → 当使用自定义参考基因组时，必须设 `--genome null` 并分别提供 `--fasta` 和 `--gtf`，否则 pipeline 尝试下载 iGenomes 配置。
-4. **Salmon quant.sf 中 transcript → gene 映射** → 如果 Salmon 用 `--gene-maps` 参数，quant.sf 的 Name 列是 transcript ID 而非 gene ID，需要额外聚合。
-5. **STAR 索引内存不足** → STAR genomeGenerate 需要 ~30GB RAM 用于哺乳动物基因组，水生生物基因组通常较小（1-2GB），但仍需 16GB+。
-6. **BUSCO lineage 选错** → 水生生物的 BUSCO lineage 选择不当会导致完整性评估偏低。硬骨鱼用 `actinopterygii`，甲壳类用 `arthropoda`。
-7. **Counts matrix 低表达基因噪声** → 未过滤低表达基因会导致 pydeseq2 标准化偏差。`build_counts_matrix.py` 的 `filter_low_expression` 函数默认过滤 count<10 且少于 3 个样本满足条件的基因。
-8. **多样本 merge 时 gene_id 不匹配** → 不同样本的 STAR/Salmon 产出可能因注释版本差异导致 gene_id 集合不完全相同，`outer_coalesce` join 后需 `fill_null(0)`。
+1. **Strandedness parameter mismatch** → STAR alignment and Salmon
+   quantification must agree on strandness, otherwise counts are off by 30-50%.
+   Always detect first with Salmon `-l A`.
+2. **Gene ID chaos in non-model organisms** → de novo transcript IDs are not
+   uniform (Trinity: `TRINITY_DN...`); standardize them in the
+   `build_counts_matrix.py` stage.
+3. **The nf-core/rnaseq genome parameter** → with a custom reference genome, set
+   `--genome null` and provide `--fasta` and `--gtf` separately, otherwise the
+   pipeline tries to download iGenomes.
+4. **Transcript → gene mapping in Salmon quant.sf** → if Salmon is run with
+   `--gene-maps`, the Name column of quant.sf contains transcript IDs, not gene
+   IDs; aggregate additionally.
+5. **STAR index out of memory** → STAR genomeGenerate needs ~30 GB RAM for
+   mammalian genomes; aquatic genomes are usually smaller (1-2 GB) but still
+   need 16 GB+.
+6. **Wrong BUSCO lineage** → an inappropriate lineage underestimates
+   completeness. Teleost fish use `actinopterygii`, crustaceans `arthropoda`.
+7. **Low-expression gene noise in the counts matrix** → unfiltered low-expression
+   genes bias pydeseq2 normalization. `build_counts_matrix.py`
+   `filter_low_expression` defaults to filtering genes with count < 10 in fewer
+   than 3 samples.
+8. **Gene ID mismatch when merging multiple samples** → different STAR/Salmon
+   runs may have different gene ID sets due to annotation version differences;
+   after `outer_coalesce` join, fill missing values with `fill_null(0)`.
 
 ## Verification Checklist
 
-### Pipeline 启动前
+### Before pipeline launch
 
-- [ ] 原始 FASTQ 文件完整（md5sum 校验可选）
-- [ ] Samplesheet CSV 格式正确（sample, fastq_1, fastq_2, strandedness 列）
-- [ ] 参考基因组 / 转录组文件可用（FASTA + GTF 或 Trinity FASTA）
-- [ ] Conda 环境或 Nextflow + Docker/Singularity 就绪
-- [ ] 磁盘空间充足（STAR 索引 ~30GB，中间文件 ~2x FASTQ 大小）
+- [ ] Raw FASTQ files complete (optional md5sum check)
+- [ ] Samplesheet CSV format correct (sample, fastq_1, fastq_2, strandedness columns)
+- [ ] Reference genome / transcriptome available (FASTA + GTF or Trinity FASTA)
+- [ ] Conda environment or Nextflow + Docker/Singularity ready
+- [ ] Sufficient disk space (STAR index ~30 GB, intermediates ~2x FASTQ size)
 
-### QC + Trim 后
+### After QC + Trim
 
-- [ ] FastQC 报告中无严重 adapter contamination（>10% 需重 trim）
-- [ ] Trim 后 reads 平均质量 ≥ Q30
-- [ ] Clean reads 数量合理（损耗 <20%）
+- [ ] No severe adapter contamination in FastQC reports (>10% needs re-trimming)
+- [ ] Average read quality after trimming ≥ Q30
+- [ ] Clean read volume reasonable (loss <20%)
 
-### 比对/定量后
+### After alignment/quantification
 
-- [ ] STAR 唯一比对率 ≥ 70%（水生模式生物）或 ≥ 50%（非模式生物）
-- [ ] Salmon 映射率 ≥ 70%
-- [ ] BUSCO 完整性 ≥ 80%（de novo 组装场景）
-- [ ] 链特异性与预期一致（检查 lib_format_counts.json）
+- [ ] STAR unique alignment rate ≥ 70% (model aquatic organisms) or ≥ 50% (non-model)
+- [ ] Salmon mapping rate ≥ 70%
+- [ ] BUSCO completeness ≥ 80% (de novo assembly scenario)
+- [ ] Strandedness consistent with expectation (check lib_format_counts.json)
 
-### Counts Matrix 后
+### After the counts matrix
 
-- [ ] 矩阵维度合理（基因数 > 10,000，样本数正确）
-- [ ] 无全零列（样本级问题）
-- [ ] 低表达基因已过滤
-- [ ] gene_id 格式统一（无混合版本后缀）
+- [ ] Matrix dimensions reasonable (genes > 10,000, correct sample count)
+- [ ] No all-zero columns (sample-level problem)
+- [ ] Low-expression genes filtered
+- [ ] Gene ID formats uniform (no mixed version suffixes)
 
-### 表达矩阵（FPKM + TMM）后
+### After the expression matrix (FPKM + TMM)
 
-- [ ] FPKM 矩阵已生成（使用基因长度归一化）
-- [ ] TMM 归一化因子在合理范围（0.5-2.0 为佳）
-- [ ] `expression_tmm_fpkm_matrix.csv` 已产出，供热图/ssGSEA 使用
-- [ ] raw counts 矩阵保留（pydeseq2 DEA 必须使用整数 counts）
+- [ ] FPKM matrix generated (length-normalized)
+- [ ] TMM normalization factors within a reasonable range (0.5-2.0 preferred)
+- [ ] `expression_tmm_fpkm_matrix.csv` produced for heatmaps/ssGSEA
+- [ ] Raw counts matrix retained (pydeseq2 DEA must use integer counts)
 
-### DE + Enrichment 后
+### After DE + Enrichment
 
-- [ ] pydeseq2 DE 结果存在且显著差异基因数 > 0
-- [ ] 富集分析使用了正确的背景基因集（expressed genes only）
-- [ ] 非模式生物的 gene ID 映射策略已记录
+- [ ] pydeseq2 DE results exist with significant gene count > 0
+- [ ] Enrichment uses the correct background gene set (expressed genes only)
+- [ ] Gene ID mapping strategy for non-model organisms recorded
 
-### 最终完整性
+### Final completeness
 
-- [ ] 全流程日志可追溯（每步的 log 文件齐全）
-- [ ] 关键中间文件路径已记录在追踪表中
-- [ ] 可视化图表比例正常、标注完整
+- [ ] Full-pipeline logs traceable (log file for each step)
+- [ ] Key intermediate file paths recorded in a tracking table
+- [ ] Visualization figures properly scaled and annotated

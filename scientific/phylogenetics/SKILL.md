@@ -7,7 +7,7 @@ description: >
   (ModelFinder), tree inference (IQ-TREE/RAxML/MrBayes), bootstrap support,
   and Bio.Phylo manipulation for tree I/O and topology operations.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -19,40 +19,41 @@ metadata:
 
 ## Overview
 
-水生生物系统发育分析技能，涵盖从序列比对到建树的完整流程。
+Phylogenetic analysis for aquatic organisms, covering the complete workflow from
+sequence alignment to tree building.
 
-| Step | 操作 | 工具 | 输出 |
-|------|------|------|------|
-| 1 | 序列比对 | MAFFT / MUSCLE | aligned FASTA |
-| 2 | 模型选择 | ModelFinder (IQ-TREE) | best-fit model |
-| 3 | 建树 | IQ-TREE / RAxML / MrBayes | tree file (Newick/Nexus) |
-| 4 | 支持度评估 | ultrafast bootstrap / posterior prob | annotated tree |
-| 5 | 树的操控与可视化 | Bio.Phylo / ETE3 | 出版级图形 |
+| Step | Operation | Tool | Output |
+|------|-----------|------|--------|
+| 1 | Sequence alignment | MAFFT / MUSCLE | aligned FASTA |
+| 2 | Model selection | ModelFinder (IQ-TREE) | best-fit model |
+| 3 | Tree building | IQ-TREE / RAxML / MrBayes | tree file (Newick/Nexus) |
+| 4 | Support assessment | ultrafast bootstrap / posterior prob | annotated tree |
+| 5 | Tree manipulation and visualization | Bio.Phylo / ETE3 | publication-grade figure |
 
-**核心场景：**
-- 分子条形码（COI、18S、16S）用于水生物种鉴定
-- 隐蔽种复合体分析（海洋无脊椎动物中普遍存在）
-- 多基因系统发育（串联 vs 溯祖方法）
-- 物种界定（species delimitation）
-- 环境 DNA (eDNA) 序列的系统发育归属
+**Core scenarios:**
+- Molecular barcoding (COI, 18S, 16S) for aquatic species identification
+- Cryptic species complex analysis (common in marine invertebrates)
+- Multi-gene phylogenetics (concatenation vs coalescent methods)
+- Species delimitation
+- Phylogenetic placement of eDNA sequences
 
 ## When to Use
 
-- 需要对水生生物（鱼类、甲壳类、软体动物、藻类、海洋无脊椎动物）构建系统发育树
-- 分子条形码序列的物种鉴定（BOLD/GenBank 比对后建树）
-- 隐蔽种复合体的系统发育分析
-- 多基因联合分析或溯祖树推断
-- 需要对 Newick/Nexus 树文件进行 Python 操控（重根、折叠、提取子树）
+- Building phylogenetic trees for aquatic organisms (fish, crustaceans, mollusks, algae, marine invertebrates)
+- Species identification from molecular barcode sequences (after BOLD/GenBank alignment)
+- Phylogenetic analysis of cryptic species complexes
+- Multi-gene joint analysis or coalescent tree inference
+- Python manipulation of Newick/Nexus tree files (rerooting, collapsing, subtree extraction)
 
-**不适用于：**
-- 树的可视化与注释（使用 `etetoolkit` skill）
-- Alpha/Beta 多样性分析与排序（使用 `scikit-bio` skill）
-- 序列格式的批量解析（使用 `biopython` skill）
-- 群体遗传学分析（Fst、STRUCTURE 等）
+**Not suitable for:**
+- Tree visualization and annotation (use the `etetoolkit` skill)
+- Alpha/beta diversity analysis and ordination (use the `scikit-bio` skill)
+- Batch parsing of sequence formats (use the `biopython` skill)
+- Population genetics analysis (Fst, STRUCTURE, etc.)
 
 ## Installation
 
-### Conda 环境（推荐）
+### Conda environment (recommended)
 
 ```bash
 mamba create -n phylogenetics -y \
@@ -62,23 +63,24 @@ mamba create -n phylogenetics -y \
 mamba activate phylogenetics
 ```
 
-> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
+> Install all dependencies via bioconda + conda-forge to avoid conda/pip mixing
+> dependency conflicts.
 
-### 备选：仅 pip 环境
+### Alternative: pip-only environment
 
 ```bash
 pip install biopython ete3
 # 外部工具（MAFFT、IQ-TREE、RAxML、MrBayes）需另行安装（apt/homebrew/brew）
 ```
 
-**注意事项：**
-- MAFFT 对大数据集（>10,000 序列）推荐使用 `--parttree` 模式
-- IQ-TREE 2 已集成 ModelFinder，无需单独安装
-- MrBayes 需要 MPI 版本才能并行运算：`conda install -c bioconda mrbayes=mpi`
+**Notes:**
+- For large datasets (>10,000 sequences), MAFFT recommends `--parttree` mode
+- IQ-TREE 2 has ModelFinder integrated; no separate installation needed
+- MrBayes needs the MPI build for parallelism: `conda install -c bioconda mrbayes=mpi`
 
 ## Workflow
 
-### Step 1: 序列准备与比对
+### Step 1: Sequence preparation and alignment
 
 ```python
 from Bio import SeqIO, AlignIO
@@ -106,18 +108,18 @@ with open("aligned_COI.fasta", "w") as f:
     f.write(stdout)
 ```
 
-**标记基因选择指南（水生生物）：**
+**Marker selection guide (aquatic organisms):**
 
-| 标记 | 适用类群 | 典型长度 | 用途 |
-|------|---------|---------|------|
-| COI | 动物（鱼、甲壳、软体） | ~650 bp | 物种鉴定、DNA barcoding |
-| 18S rRNA | 全生物 | ~1800 bp | 高阶分类、深层进化 |
-| 16S rRNA | 细菌、古菌、线粒体 | ~500 bp | 微生物群落、种群结构 |
-| ITS | 藻类、真菌 | 可变 | 种内/近缘种区分 |
-| cytb | 鱼类 | ~1100 bp | 种群遗传、物种界定 |
-| 12S rRNA | 鱼类 eDNA | ~170 bp | eDNA 宏条形码 |
+| Marker | Applicable group | Typical length | Purpose |
+|--------|------------------|----------------|---------|
+| COI | Animals (fish, crustaceans, mollusks) | ~650 bp | Species identification, DNA barcoding |
+| 18S rRNA | All organisms | ~1800 bp | Higher-level classification, deep evolution |
+| 16S rRNA | Bacteria, archaea, mitochondria | ~500 bp | Microbial communities, population structure |
+| ITS | Algae, fungi | variable | Within-species / close-species discrimination |
+| cytb | Fish | ~1100 bp | Population genetics, species delimitation |
+| 12S rRNA | Fish eDNA | ~170 bp | eDNA metabarcoding |
 
-### Step 2: 模型选择（ModelFinder）
+### Step 2: Model selection (ModelFinder)
 
 ```python
 import subprocess
@@ -140,7 +142,7 @@ subprocess.run(cmd, check=True)
 # coi_model_test.treefile -> 最优树（Newick 格式）
 ```
 
-### Step 3: 建树（IQ-TREE / RAxML / MrBayes）
+### Step 3: Tree building (IQ-TREE / RAxML / MrBayes)
 
 ```python
 # --- IQ-TREE 2（最大似然法，推荐首选） ---
@@ -169,15 +171,15 @@ cmd_raxml = [
 subprocess.run(cmd_raxml, check=True)
 ```
 
-**方法选择指南：**
+**Method selection guide:**
 
-| 方法 | 工具 | 适用场景 | 数据规模 |
-|------|------|---------|---------|
-| 最大似然 (ML) | IQ-TREE 2 | 默认首选，速度与精度平衡 | 10-10,000 序列 |
-| 最大似然 (ML) | RAxML-NG | 超大数据集 | >10,000 序列 |
-| 贝叶斯推断 (BI) | MrBayes | 需要后验概率支持 | <1,000 序列 |
+| Method | Tool | Applicable scenario | Data scale |
+|--------|------|---------------------|-----------|
+| Maximum likelihood (ML) | IQ-TREE 2 | Default first choice, balanced speed/accuracy | 10-10,000 sequences |
+| Maximum likelihood (ML) | RAxML-NG | Very large datasets | >10,000 sequences |
+| Bayesian inference (BI) | MrBayes | Posterior probability support needed | <1,000 sequences |
 
-### Step 4: 树的操控（Bio.Phylo）
+### Step 4: Tree manipulation (Bio.Phylo)
 
 ```python
 from Bio import Phylo
@@ -208,9 +210,10 @@ for node in tree.get_nonterminals():
 Phylo.write(tree, "coi_rooted.tree", "newick")
 ```
 
-### Step 5: 隐蔽种复合体分析
+### Step 5: Cryptic species complex analysis
 
-水生无脊椎动物中隐蔽种（cryptic species）极为常见。以下为多基因联合分析流程：
+Cryptic species are extremely common in aquatic invertebrates. The following is
+a multi-gene joint analysis workflow:
 
 ```python
 from Bio import SeqIO, AlignIO
@@ -258,21 +261,21 @@ subprocess.run(cmd, check=True)
 
 ## Common Pitfalls
 
-1. **比对质量差直接建树** → 必须用 Gblocks/trimAl 去除比对中的高变区gap位点，`trimal -in aligned.fasta -out trimmed.fasta -automated1`
-2. **bootstrap 值不足** → ultrafast bootstrap 至少 1000 次；若值偏低，增加至 5000 次
-3. **外群选择不当** → 外群应与内群为姐妹群关系，距离太远会导致长枝吸引 (LBA)
-4. **COI 假基因（numts）** → 核内线粒体假基因会导致错误拓扑，使用氨基酸翻译验证：无提前终止密码子
-5. **多基因串联忽略基因树冲突** → 若基因间拓扑严重冲突（用 IQ-TREE 的 `--gcf` 检测），应改用溯祖方法（ASTRAL）
-6. **序列过短（<200 bp）** → 信息位点不足，bootstrap 普遍偏低，考虑合并标记或换用更长片段
-7. **MrBayes 未收敛** → 检查 ASDSF 值 < 0.01，PSRF 接近 1.0；未收敛则增加代数
+1. **Building trees from poor alignments** → always remove hypervariable/gap regions with Gblocks/trimAl: `trimal -in aligned.fasta -out trimmed.fasta -automated1`
+2. **Insufficient bootstrap support** → at least 1000 ultrafast bootstrap replicates; increase to 5000 if values are low
+3. **Inappropriate outgroup** → the outgroup should be sister to the ingroup; too-distant outgroups cause long-branch attraction (LBA)
+4. **COI pseudogenes (numts)** → nuclear mitochondrial pseudogenes produce wrong topologies; verify via amino acid translation: no premature stop codons
+5. **Multi-gene concatenation ignoring gene tree conflict** → if topologies conflict strongly between genes (detect with IQ-TREE `--gcf`), switch to coalescent methods (ASTRAL)
+6. **Sequences too short (<200 bp)** → insufficient informative sites, universally low bootstrap; consider merging markers or using longer fragments
+7. **MrBayes not converged** → check ASDSF < 0.01 and PSRF near 1.0; increase generations if not converged
 
 ## Verification Checklist
 
-- [ ] 序列比对完成，`aligned_*.fasta` 已生成且无全 gap 列
-- [ ] ModelFinder 已运行，最优模型记录在 `.iqtree` 文件中
-- [ ] 树文件（`.treefile` / `.tre`）已生成且为有效 Newick 格式
-- [ ] Bootstrap 值已标注在树的内部节点上
-- [ ] 外群重根已完成，树的拓扑结构合理
-- [ ] 隐蔽种分析中 partition 文件格式正确
-- [ ] 终端分类单元名称与原始 FASTA 中的序列 ID 一致
-- [ ] 若使用贝叶斯法，ASDSF < 0.01 且 ESS > 200
+- [ ] Sequence alignment complete; `aligned_*.fasta` generated with no all-gap columns
+- [ ] ModelFinder run; the best model recorded in the `.iqtree` file
+- [ ] Tree file (`.treefile` / `.tre`) generated and valid Newick format
+- [ ] Bootstrap values annotated on internal nodes
+- [ ] Outgroup rerooting done; tree topology reasonable
+- [ ] Partition file format correct in cryptic species analysis
+- [ ] Terminal taxon names match sequence IDs in the original FASTA
+- [ ] For Bayesian analysis: ASDSF < 0.01 and ESS > 200

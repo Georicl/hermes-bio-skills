@@ -6,7 +6,7 @@ description: >
   and complex experimental designs (batch, tissue, interaction terms). Requires INTEGER
   raw counts only. Handles non-standard gene IDs and small sample sizes common in aquatic studies.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -14,59 +14,64 @@ metadata:
     related_skills: [bulk-rnaseq, pathway-enrichment, pysam, polars]
 ---
 
-# PyDESeq2: RNA-seq 差异表达分析
+# PyDESeq2: RNA-seq Differential Expression Analysis
 
 ## Overview
 
-PyDESeq2 是 R 包 DESeq2 的纯 Python 实现，提供了完整的差异表达分析流程：size factor
-标准化、离散度估计（dispersion estimation）、负二项广义线性模型拟合、Wald 检验、
-以及 Benjamini-Hochberg FDR 校正。它支持多因素实验设计，包括批次效应（batch）、
-组织类型（tissue）和交互作用（interaction）等复杂模型。
+PyDESeq2 is a pure-Python implementation of the R package DESeq2 providing the
+complete differential expression workflow: size factor normalization, dispersion
+estimation, negative binomial GLM fitting, Wald test, and Benjamini-Hochberg
+FDR correction. It supports multi-factor experimental designs including batch
+effects, tissue types, and interaction terms.
 
-在水产非模式生物的转录组研究中，PyDESeq2 解决了几个关键痛点：
-1. **非标准基因 ID**：de novo 组装的转录本通常使用 Trinity 风格的 ID
-   （如 `TRINITY_DN12345_c0_g1`），PyDESeq2 不依赖特定的 ID 格式。
-2. **小样本量**：水产研究中常见 n=2-3 的重复数（受限于样本获取难度和经费），
-   PyDESeq2 的经验贝叶斯离散度收缩估计在小样本下仍有合理的统计功效。
-3. **纯 Python 流程**：无需 R 环境，可与 pandas/numpy 无缝衔接，适合构建端到端的
-   Python 分析流水线。
+PyDESeq2 addresses several pain points in transcriptomics of aquatic non-model
+organisms:
+1. **Non-standard gene IDs**: de novo assembled transcripts typically use
+   Trinity-style IDs (e.g. `TRINITY_DN12345_c0_g1`); PyDESeq2 does not depend on
+   any specific ID format.
+2. **Small sample sizes**: n=2-3 replicates are common in aquatic research
+   (limited by sample availability and budget); PyDESeq2's empirical Bayes
+   dispersion shrinkage retains reasonable statistical power with small samples.
+3. **Pure-Python workflow**: no R environment needed, seamless integration with
+   pandas/numpy, ideal for end-to-end Python pipelines.
 
 ## When to Use
 
-- 对 RNA-seq 的 **raw count 矩阵**进行差异表达分析
-- 需要标准化测序深度差异（size factor normalization）
-- 需要处理包含批次效应、多因素或交互作用的复杂实验设计
-- 非模式水产物种的转录组差异分析（非标准基因 ID、小样本量）
-- 需要纯 Python 环境完成分析，避免 R/Python 切换
+- Differential expression analysis on **raw count matrices** from RNA-seq
+- Normalizing sequencing depth differences (size factor normalization)
+- Complex experimental designs with batch effects, multiple factors, or interactions
+- Transcriptome DE analysis of non-model aquatic species (non-standard gene IDs,
+  small sample sizes)
+- A pure-Python environment is required, avoiding R/Python switching
 
-**不适用于：**
-- **使用 TPM / FPKM / RPKM 标准化后的数据**（PyDESeq2 严格要求整数原始 counts）
-- 单细胞 RNA-seq 差异分析（使用 scanpy / scVI）
-- 基因集富集分析本身（使用 pathway-enrichment）
-- 表达定量 / read counting（使用 pysam / featureCounts / htseq-count）
+**Not suitable for:**
+- **TPM / FPKM / RPKM normalized data** (PyDESeq2 strictly requires integer raw counts)
+- Single-cell RNA-seq differential expression (use scanpy / scVI)
+- Gene set enrichment itself (use pathway-enrichment)
+- Expression quantification / read counting (use pysam / featureCounts / htseq-count)
 
 ## Installation
 
 ```bash
-# 推荐通过 pip 安装
+# pip install recommended
 pip install pydeseq2
 
-# 或通过 conda 安装
+# or via conda
 conda install -c bioconda -c conda-forge pydeseq2
 
-# 验证安装
+# verify
 python -c "from pydeseq2.dds import DeseqDataSet; print('PyDESeq2 安装成功')"
 
-# 可选依赖（用于可视化和并行计算）
+# optional dependencies (for visualization and parallel computing)
 pip install matplotlib seaborn  # 绘图
 pip install polars              # 高效数据处理（大规模结果表）
 ```
 
 ## Workflow
 
-### Step 1. 数据准备与输入验证
+### Step 1. Data preparation and input validation
 
-PyDESeq2 **严格要求整数 counts**，这是最常见的错误来源。
+PyDESeq2 **strictly requires integer counts** — the most common error source.
 
 ```python
 import pandas as pd
@@ -103,7 +108,7 @@ print(f"分组: {metadata['condition'].value_counts().to_dict()}")
 print(f"基因 ID 示例: {list(counts_df.index[:3])}")
 ```
 
-### Step 2. 简单两组比较（最基本场景）
+### Step 2. Simple two-group comparison (the most basic scenario)
 
 ```python
 from pydeseq2.dds import DeseqDataSet
@@ -144,9 +149,10 @@ down = (sig["log2FoldChange"] < 0).sum()
 print(f"显著差异基因: {len(sig)} (上调: {up}, 下调: {down})")
 ```
 
-### Step 3. 复杂实验设计（批次效应 + 交互作用）
+### Step 3. Complex experimental designs (batch effects + interactions)
 
-水产研究常涉及多组织、多时间点或跨批次的实验设计。
+Aquatic research often involves multiple tissues, time points, or cross-batch
+designs.
 
 ```python
 from pydeseq2.dds import DeseqDataSet
@@ -190,9 +196,9 @@ stat_interact.summary()
 results_interact = stat_interact.results_df
 ```
 
-### Step 4. 小样本量场景的特殊处理
+### Step 4. Special handling for small sample sizes
 
-水产研究中 n=2-3 的重复数非常常见，需要特别注意。
+n=2-3 replicates are very common in aquatic research and need extra care.
 
 ```python
 from pydeseq2.dds import DeseqDataSet
@@ -232,7 +238,7 @@ print(f"宽松阈值下显著基因: {len(sig_relaxed)}")
 print(f"（小样本建议 padj < 0.1 作为初筛，后续实验验证）")
 ```
 
-### Step 5. 结果后处理与输出
+### Step 5. Post-processing and output
 
 ```python
 import pandas as pd
@@ -273,7 +279,7 @@ print(f"padj 为 NaN 的基因数: {results_df['padj'].isna().sum()}")
 # NaN 通常因为低表达被独立过滤，属于正常现象
 ```
 
-### Step 6. 质量评估可视化
+### Step 6. Quality assessment visualization
 
 ```python
 import matplotlib.pyplot as plt
@@ -338,7 +344,7 @@ plt.close()
 print("质控图表已保存至 dea_qc_plots.png")
 ```
 
-### Step 7. 多线程加速
+### Step 7. Multi-threaded acceleration
 
 ```python
 from pydeseq2.dds import DeseqDataSet
@@ -364,43 +370,53 @@ stat_mt.summary()
 
 ## Common Pitfalls
 
-1. **输入数据不是整数** → PyDESeq2 严格要求 raw counts（整数）。TPM/FPKM/RPKM
-   是连续值，**不能**作为输入。如果上游工具输出了 float 格式的整数，使用
-   `counts_df.round().astype(int)` 转换；真正的 TPM/FPKM 必须返回上游获取 counts。
+1. **Input data is not integer** → PyDESeq2 strictly requires raw counts
+   (integers). TPM/FPKM/RPKM are continuous values and **cannot** be used as
+   input. If an upstream tool outputs float-formatted integers, convert with
+   `counts_df.round().astype(int)`; for true TPM/FPKM, go back upstream for
+   counts.
 
-2. **小样本离散度估计不稳定** → n=2 时离散度估计高度依赖收缩先验，结果可能不
-   可靠。建议：(a) 至少 3 个生物学重复；(b) 使用 `refit_cooks=False`；(c) padj
-   阈值放宽至 0.1 作为初筛。
+2. **Unstable dispersion estimation in small samples** → with n=2, dispersion
+   estimation relies heavily on the shrinkage prior and may be unreliable.
+   Suggestions: (a) at least 3 biological replicates; (b) use
+   `refit_cooks=False`; (c) relax the padj threshold to 0.1 for initial
+   screening.
 
-3. **contrast 参数中组名顺序** → `contrast=["condition", "A", "B"]` 计算的是
-   A vs B（A 是分子，B 是分母/参考组）。log2FC > 0 表示 A 相对 B 上调。确保方向
-   正确，否则上下调判断会反转。
+3. **Group order in the contrast parameter** → `contrast=["condition", "A", "B"]`
+   computes A vs B (A is the numerator, B the denominator/reference). log2FC > 0
+   means A is up-regulated relative to B. Ensure the direction is correct,
+   otherwise the up/down call is inverted.
 
-4. **metadata 与 counts 样本顺序不匹配** → PyDESeq2 不会自动对齐样本顺序。
-   务必确保 `metadata` 的行索引与 `counts.T` 的行索引（即样本名）完全一致。
-   使用 `metadata = metadata.loc[counts_df.columns]` 显式对齐。
+4. **Sample order mismatch between metadata and counts** → PyDESeq2 does not
+   auto-align sample order. Ensure the metadata row index matches the `counts.T`
+   row index (i.e. sample names) exactly. Use
+   `metadata = metadata.loc[counts_df.columns]` to align explicitly.
 
-5. **padj 列出现大量 NaN** → 这是正常的独立过滤（independent filtering）行为：
-   低表达基因的统计检验力太低，DESeq2 自动将其 padj 设为 NaN。不代表分析出错。
+5. **Many NaN padj values** → this is normal independent filtering: genes with
+   too-low expression have too little statistical power and DESeq2 sets their
+   padj to NaN. It does not indicate an error.
 
-6. **非标准基因 ID 导致后续注释困难** → PyDESeq2 不限制基因 ID 格式，但
-   差异分析后需要将 Trinity ID 等非标准 ID 映射到标准数据库（通过 BLAST 注释）。
-   保持 gene ID 原样输出，在下游富集分析前再做 ID 转换。
+6. **Non-standard gene IDs complicate downstream annotation** → PyDESeq2 does
+   not restrict ID formats, but Trinity-style IDs must be mapped to standard
+   databases (via BLAST annotation) after DE analysis. Keep gene IDs as-is in
+   the output and convert before downstream enrichment.
 
-7. **Cook's distance 异常值处理** → `refit_cooks=True` 会重新拟合被标记为异常值的
-   基因。在小样本下可能导致警告或拟合失败，此时设置 `refit_cooks=False`。
+7. **Cook's distance outlier handling** → `refit_cooks=True` refits genes flagged
+   as outliers. With small samples it may warn or fail; set `refit_cooks=False`
+   in that case.
 
-8. **交互作用项 contrast 写法** → 交互项的 contrast 需要精确匹配 PyDESeq2 内部
-   生成的列名。运行 `dds.deseq2()` 后检查 `dds.obsm` 中的设计矩阵列名确认。
+8. **Interaction-term contrast syntax** → interaction contrasts must match the
+   internally generated column names exactly. Inspect the design matrix columns
+   in `dds.obsm` after `dds.deseq2()` to confirm.
 
 ## Verification Checklist
 
-- [ ] count 矩阵所有值为**正整数**（非 TPM/FPKM，非负数）
-- [ ] metadata 行索引与 counts 列名**完全一致**（顺序和内容）
-- [ ] design_factors 列存在于 metadata 中，且每组至少 2 个样本
-- [ ] contrast 参数中的组名与实际分组名**完全匹配**
-- [ ] 结果 DataFrame 包含标准列：baseMean, log2FoldChange, lfcSE, stat, pvalue, padj
-- [ ] p 值分布直方图无异常偏态（0 附近有峰，其余相对均匀）
-- [ ] size factors 在合理范围（0.5-2.0 为佳，极端值提示样本质量差异大）
-- [ ] 显著差异基因数量合理（过少可能是样本量不足，过多可能是批次效应未校正）
-- [ ] log2FoldChange 方向与预期一致（上调/下调判断正确）
+- [ ] Count matrix contains **positive integers** (not TPM/FPKM, not negative)
+- [ ] Metadata row index matches counts column names **exactly** (order and content)
+- [ ] design_factors column exists in metadata, with at least 2 samples per group
+- [ ] Group names in contrast **exactly match** the actual group names
+- [ ] Result DataFrame contains standard columns: baseMean, log2FoldChange, lfcSE, stat, pvalue, padj
+- [ ] P-value distribution histogram shows no abnormal skew (peak near 0, otherwise relatively uniform)
+- [ ] Size factors within a reasonable range (0.5-2.0 preferred; extremes suggest large sample quality differences)
+- [ ] Number of significant genes reasonable (too few may mean insufficient samples; too many may mean uncorrected batch effects)
+- [ ] log2FoldChange direction consistent with expectation (up/down calls correct)

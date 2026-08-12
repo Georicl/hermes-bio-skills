@@ -9,7 +9,7 @@ description: >
   background universe from expressed genes). Produces ranked enrichment
   tables and publication-ready dot/bar/network plots.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -21,58 +21,61 @@ metadata:
 
 ## Overview
 
-对水生生物转录组差异表达结果进行功能富集分析，揭示 DE 基因集合中显著过
-度表达的生物学通路、功能模块和调控机制。本技能覆盖三种主流富集方法
-（ORA、GSEA、ssGSEA），整合 gseapy 与 g:Profiler 双引擎，并为非模式
-水生生物提供专门的 gene ID 映射策略。
+Perform functional enrichment analysis on differential expression results from
+aquatic organism transcriptomics to reveal biological pathways, functional
+modules, and regulatory mechanisms significantly over-represented in the DE gene
+set. This skill covers three mainstream enrichment methods (ORA, GSEA, ssGSEA),
+integrates the gseapy and g:Profiler engines, and provides specialized gene ID
+mapping strategies for non-model aquatic organisms.
 
-核心能力：
-- **ORA**（Over-Representation Analysis）：阈值筛选基因列表，Fisher 精确检验
-- **GSEA**（Gene Set Enrichment Analysis）：排序基因列表，无需阈值
-- **ssGSEA**（Single-Sample GSEA）：样本级通路活性评分
-- **非模式生物适配**：proxy mapping、自定义 GMT、eggNOG 注释
+Core capabilities:
+- **ORA** (Over-Representation Analysis): threshold-filtered gene lists, Fisher's exact test
+- **GSEA** (Gene Set Enrichment Analysis): ranked gene lists, no threshold needed
+- **ssGSEA** (Single-Sample GSEA): sample-level pathway activity scores
+- **Non-model organism adaptation**: proxy mapping, custom GMT, eggNOG annotation
 
 ## When to Use
 
-- 已有 pydeseq2 或其他工具的差异表达结果，需要解读生物学功能
-- 水生生物（鱼类、甲壳类、软体动物、藻类）的功能富集
-- 需要对 ranked gene list（如 log2FC 排序）做无阈值 GSEA
-- 非模式生物需要 gene ID 映射到模式生物同源基因
-- 需要构建自定义基因集库（custom GMT）
+- DE results from pydeseq2 or other tools exist and biological interpretation is needed
+- Functional enrichment for aquatic organisms (fish, crustaceans, mollusks, algae)
+- Threshold-free GSEA on ranked gene lists (e.g. sorted by log2FC)
+- Gene ID mapping to model-organism orthologs for non-model organisms
+- Building custom gene set libraries (custom GMT)
 
-**不适用于：**
-- 差异表达分析本身（使用 `pydeseq2` 技能）
-- 蛋白-蛋白互作网络分析（STRING + Cytoscape）
-- WGCNA 共表达模块分析
-- 纯基因组变异的功能注释（VEP / SnpEff）
+**Not suitable for:**
+- Differential expression analysis itself (use the `pydeseq2` skill)
+- Protein-protein interaction network analysis (STRING + Cytoscape)
+- WGCNA co-expression module analysis
+- Functional annotation of genomic variants (VEP / SnpEff)
 
 ## Workflow
 
-### 分析决策树
+### Analysis decision tree
 
 ```
-有 DE 结果？
-├── 非模式物种 / 无网络 / 已有注释文件 → 本地富集（默认推荐）
-│   ├── 有 gene2go/gene2pathway 注释 → 构建本地 GMT → 本地 ORA/GSEA
-│   └── R 生态 → 构建 OrgDb → enrichGO/enrichKEGG
-├── 有阈值基因列表（padj < 0.05, |log2FC| > 1）
-│   └── ORA → gseapy.enrichr() 或 g:Profiler（在线）
-├── 有排序基因列表（全部基因 + log2FC）
+DE results available?
+├── Non-model species / no network / annotation files available → LOCAL enrichment (default, recommended)
+│   ├── gene2go/gene2pathway available → build local GMT → local ORA/GSEA
+│   └── R ecosystem → build OrgDb → enrichGO/enrichKEGG
+├── Threshold gene list (padj < 0.05, |log2FC| > 1)
+│   └── ORA → gseapy.enrichr() or g:Profiler (online)
+├── Ranked gene list (all genes + log2FC)
 │   └── GSEA → gseapy.prerank()
-└── 有表达矩阵 + 想比较样本间通路活性
+└── Expression matrix + comparing pathway activity between samples
     └── ssGSEA → gseapy.ssgsea()
 ```
 
 ### Gene ID Mapping Strategy
 
-水生生物研究中，多数物种缺乏直接数据库支持。以下是按物种类型分类的映射策略：
+Most aquatic species lack direct database support. Mapping strategies by
+species type:
 
-| 物种类型 | 代理物种 | 映射工具 | 示例 |
-|---------|---------|---------|------|
-| 硬骨鱼类 | 斑马鱼 (Danio rerio) | eggNOG-mapper / BLAST | 草鱼 → zebrafish |
-| 甲壳类 | 水蚤 (Daphnia pulex) | eggNOG-mapper / InterProScan | 中华绒螯蟹 → Daphnia |
-| 软体动物 | 太平洋牡蛎 (C. gigas) | eggNOG-mapper | 菲律宾蛤仔 → oyster |
-| 藻类 | 衣藻 (Chlamydomonas) | eggNOG-mapper / Phytozome | 小球藻 → Chlamydomonas |
+| Species type | Proxy species | Mapping tool | Example |
+|--------------|---------------|--------------|---------|
+| Teleost fish | Zebrafish (Danio rerio) | eggNOG-mapper / BLAST | Grass carp → zebrafish |
+| Crustaceans | Water flea (Daphnia pulex) | eggNOG-mapper / InterProScan | Chinese mitten crab → Daphnia |
+| Mollusks | Pacific oyster (C. gigas) | eggNOG-mapper | Manila clam → oyster |
+| Algae | Chlamydomonas | eggNOG-mapper / Phytozome | Chlorella → Chlamydomonas |
 
 ```python
 # scripts/gene_id_mapper.py
@@ -154,17 +157,20 @@ def create_proxy_gene_list(
     return deduped
 ```
 
-### 本地富集路径（默认推荐）：自建基因集库 + 本地 ORA/GSEA
+### Local enrichment path (default, recommended): self-built gene set libraries + local ORA/GSEA
 
-**原则**：一旦选定一条路径，就只使用该路径，不混用在线库与本地库。
+**Principle**: once a path is chosen, use only that path — never mix online
+libraries with local libraries.
 
-对非模式物种，**默认推荐本地富集**：用户自行构建基因集库（GMT/OrgDb），
-不依赖在线数据库（Enrichr / g:Profiler）和预置 organism code。
-适合：无网络环境、物种无数据库支持、已有 gene2go / gene2pathway 注释文件。
+For non-model species, **local enrichment is the default recommendation**: build
+gene set libraries (GMT/OrgDb) yourself, without relying on online databases
+(Enrichr / g:Profiler) or preset organism codes. Suitable for: no network
+access, species without database support, gene2go / gene2pathway annotation
+files available.
 
-#### 1. 从 gene2go 构建本地 GO 基因集库（GMT）
+#### 1. Build a local GO gene set library (GMT) from gene2go
 
-gene2go 注释文件（Tab 分隔，3 列：GID、GO、EVIDENCE）：
+gene2go annotation file (tab-separated, 3 columns: GID, GO, EVIDENCE):
 
 ```
 GID	GO	EVIDENCE
@@ -192,9 +198,9 @@ with open("go_local.gmt", "w") as f:
         f.write(f"{go_id}\tGO local set\t" + "\t".join(genes) + "\n")
 ```
 
-#### 2. 从 gene2pathway 构建本地通路基因集库（GMT）
+#### 2. Build a local pathway gene set library (GMT) from gene2pathway
 
-gene2pathway（GID、PATHWAY，2 列），PATHWAY 为 KEGG 通路 ID（如 `path:00010`）：
+gene2pathway (GID, PATHWAY, 2 columns), PATHWAY is the KEGG pathway ID (e.g. `path:00010`):
 
 ```python
 kegg_data = pl.read_csv("gene2pathway.txt", separator="\t", has_header=False,
@@ -211,9 +217,9 @@ with open("kegg_local.gmt", "w") as f:
         f.write(f"{pw_id}\tKEGG local set\t" + "\t".join(genes) + "\n")
 ```
 
-#### 3. 本地 ORA / GSEA（gseapy 直接读取 GMT）
+#### 3. Local ORA / GSEA (gseapy reads GMT directly)
 
-gseapy 的 `gene_sets` 参数支持本地 GMT 文件路径：
+gseapy's `gene_sets` parameter accepts local GMT file paths:
 
 ```python
 import gseapy as gp
@@ -236,14 +242,17 @@ gsea = gp.prerank(
 )
 ```
 
-> **背景基因集**：本地 ORA 同样要求背景 = 表达基因（expressed genes），
-> 从 counts 矩阵提取，而非全基因组（见 Background Universe 一节）。
+> **Background gene set**: local ORA also requires background = expressed genes,
+> extracted from the counts matrix, not the whole genome (see the Background
+> Universe section).
 
-#### 4. R 生态实现：调用软件层技能 `scientific/r-enrich`
+#### 4. R ecosystem implementation: call the software-layer skill `scientific/r-enrich`
 
-如果需要 R/clusterProfiler 生态的本地富集（OrgDb 构建、enrichGO/enrichKEGG、
-cnetplot/emapplot 网络图、pathview 通路图着色），**调用软件层技能**
-[`scientific/r-enrich`](../r-enrich/SKILL.md) 实现，本技能不重复实现 R 侧代码：
+If R/clusterProfiler-based local enrichment is needed (OrgDb construction,
+enrichGO/enrichKEGG, cnetplot/emapplot network plots, pathview pathway
+coloring), **call the software-layer skill**
+[`scientific/r-enrich`](../r-enrich/SKILL.md) instead of re-implementing R code
+here:
 
 ```
 skill_view(name="scientific/r-enrich/r-enrich-orgdb")   # 从 gene2go 构建 OrgDb
@@ -251,20 +260,20 @@ skill_view(name="scientific/r-enrich/r-enrich-go")      # enrichGO 本地 GO 富
 skill_view(name="scientific/r-enrich/r-enrich-kegg")    # enrichKEGG / enricher 本地 KEGG 富集
 ```
 
-> **本地 GMT vs OrgDb 选择**：
-> - 已有 gene2go/gene2pathway 注释文件 → **Python 本地 GMT**（本节第 1-3 步，轻量，无 R 依赖）；
-> - 需要 clusterProfiler 的 cnetplot/emapplot 网络图、pathview 通路图着色 → **R OrgDb**（调用 `scientific/r-enrich`）；
-> - 同一分析只选择一条路径，不混用。
+> **Local GMT vs OrgDb choice**:
+> - gene2go/gene2pathway annotation files available → **Python local GMT** (steps 1-3 in this section, lightweight, no R dependency);
+> - cnetplot/emapplot network plots or pathview pathway coloring needed → **R OrgDb** (call `scientific/r-enrich`);
+> - use only one path per analysis, never mix.
 
-#### 5. 本地 KEGG 富集（无 KEGG 物种代码时）
+#### 5. Local KEGG enrichment (no KEGG species code)
 
-KEGG 在线 API 依赖物种代码（如 hsa、dre），非模式物种无代码时，
-使用本地基因集库执行 enricher 等价分析（enrichr + 本地 GMT，见上文第 3 节），
-无需 KEGG REST API。
+The KEGG online API depends on species codes (e.g. hsa, dre). For non-model
+species without a code, run the enricher-equivalent analysis with a local gene
+set library (enrichr + local GMT, see step 3 above), no KEGG REST API needed.
 
 ### ORA: Over-Representation Analysis
 
-对阈值筛选后的显著 DE 基因列表进行超几何检验。
+Hypergeometric test on the threshold-filtered significant DE gene list.
 
 ```python
 # ORA 分析——使用 gseapy
@@ -318,7 +327,7 @@ result_df.write_csv("enrichment/gprofiler_ora.csv")
 
 ### GSEA: Gene Set Enrichment Analysis
 
-无需阈值，使用全部基因的排序列表（按 log2FC 排序）。
+Threshold-free, using the ranked list of all genes (sorted by log2FC).
 
 ```python
 # GSEA prerank 分析
@@ -363,11 +372,14 @@ print(f"GSEA: {len(gsea_df)} 通路, {len(sig_pathways)} 显著 (FDR < 0.25)")
 
 ### ssGSEA: Single-Sample GSEA
 
-计算每个样本在每个通路上的活性评分，适合比较不同处理组间的通路活性。
+Compute per-sample pathway activity scores, suitable for comparing pathway
+activity between treatment groups.
 
-> **输入要求**：ssGSEA 对样本内基因进行排序评分，表达矩阵必须经过 **log 转换**
-> （`log2(x+1)`）。未转换的 FPKM/CPM 值域跨几个数量级，高表达基因会主导排序，
-> 导致通路活性评分失真。仅当输入已为 log 尺度（VST/rlog/log2-TPM）时可跳过。
+> **Input requirement**: ssGSEA ranks genes within each sample; the expression
+> matrix must be **log-transformed** (`log2(x+1)`). Untransformed FPKM/CPM spans
+> several orders of magnitude and highly expressed genes dominate the ranking,
+> distorting pathway activity scores. Skip log only when the input is already on
+> a log scale (VST/rlog/log2-TPM).
 
 ```python
 # ssGSEA：样本级通路活性评分
@@ -405,9 +417,10 @@ scores_df = pl.DataFrame(ssgsea_res.res2d)
 scores_df.write_csv("enrichment/ssgsea_scores.csv")
 ```
 
-### Custom GMT Gene Sets (自定义基因集库)
+### Custom GMT Gene Sets
 
-当标准基因集库不满足需求时（如特定水生生物的应激响应通路），构建自定义 GMT：
+Build a custom GMT when standard libraries do not fit (e.g. stress response
+pathways of a specific aquatic species):
 
 ```python
 # 构建自定义 GMT 文件（用于 GSEA / ORA）
@@ -466,9 +479,10 @@ gsea_custom = gp.prerank(
 )
 ```
 
-### Background Universe (背景基因集)
+### Background Universe
 
-富集分析的背景基因集应仅包含在实验中**表达过的基因**，而非全基因组：
+The enrichment background gene set should contain only genes **expressed in the
+experiment**, not the whole genome:
 
 ```python
 # 构建表达基因背景集（用于 ORA 和 g:Profiler）
@@ -506,7 +520,7 @@ expressed_genes = (
 
 ## Installation
 
-### Conda 环境（推荐）
+### Conda environment (recommended)
 
 ```bash
 mamba create -n pathway-enrichment -y \
@@ -517,9 +531,10 @@ mamba create -n pathway-enrichment -y \
 mamba activate pathway-enrichment
 ```
 
-> 所有依赖统一通过 bioconda + conda-forge 安装，避免 conda/pip 混用导致依赖冲突。
+> Install all dependencies via bioconda + conda-forge to avoid conda/pip mixing
+> dependency conflicts.
 
-### 备选：仅 pip 环境
+### Alternative: pip-only environment
 
 ```bash
 pip install gseapy gprofiler-official polars biopython seaborn matplotlib
@@ -528,60 +543,75 @@ pip install gseapy gprofiler-official polars biopython seaborn matplotlib
 
 ## Gene Set Libraries
 
-| 库 | 内容 | 来源 | gseapy 名称 |
-|----|------|------|------------|
-| GO:BP | 生物过程 | Gene Ontology | `GO_Biological_Process_2023` |
-| GO:MF | 分子功能 | Gene Ontology | `GO_Molecular_Function_2023` |
-| GO:CC | 细胞组分 | Gene Ontology | `GO_Cellular_Component_2023` |
-| KEGG | 代谢/信号通路 | KEGG | `KEGG_2021_Human` |
-| Reactome | 生化反应通路 | Reactome | `Reactome_2022` |
-| WikiPathways | 社区注释通路 | WikiPathways | `WikiPathway_2023_Human` |
-| MSigDB H | 标志性通路 | MSigDB | `MSigDB_Hallmark_2020` |
-| MSigDB C2 | 经典通路集 | MSigDB | `MSigDB_C2` |
+| Library | Content | Source | gseapy name |
+|---------|---------|--------|-------------|
+| GO:BP | Biological process | Gene Ontology | `GO_Biological_Process_2023` |
+| GO:MF | Molecular function | Gene Ontology | `GO_Molecular_Function_2023` |
+| GO:CC | Cellular component | Gene Ontology | `GO_Cellular_Component_2023` |
+| KEGG | Metabolic/signaling pathways | KEGG | `KEGG_2021_Human` |
+| Reactome | Biochemical reaction pathways | Reactome | `Reactome_2022` |
+| WikiPathways | Community-annotated pathways | WikiPathways | `WikiPathway_2023_Human` |
+| MSigDB H | Hallmark pathways | MSigDB | `MSigDB_Hallmark_2020` |
+| MSigDB C2 | Classic pathway sets | MSigDB | `MSigDB_C2` |
 
 ## Common Pitfalls
 
-1. **使用全基因组作为 ORA 背景** → 背景基因集应仅为表达基因（expressed genes）。全基因组背景导致假阳性偏高。始终从 counts matrix 提取表达基因集。
-2. **Gene ID 映射丢失率高** → 非模式生物通过 BLAST 映射到代理物种时，典型映射率 40-70%。丢失率过高时检查 BLAST e-value 阈值（建议 1e-5）或换用 eggNOG-mapper。
-3. **GSEA 排序列表含重复基因** → prerank 不允许重复 gene ID，必须在 `.rnk` 文件前去重。`polars .unique(subset=["gene_symbol"], keep="first")` 可解决。
-4. **基因集大小不当** → 过小的基因集（<5 基因）统计效力不足；过大（>500）则缺乏特异性。GSEA 的 `min_size=15, max_size=500` 是合理默认值。
-5. **ORA 与 GSEA 结果不一致** → 这是正常的。ORA 受阈值选择影响大，GSEA 更稳健。两者互补使用，不要只依赖一种方法。
-6. **g:Profiler 物种参数错误** → g:Profiler 使用短名（如 `drerio`, `dmel`, `celegans`），不是 NCBI taxonomy ID。查看支持物种：`GProfiler().get_version_info()`。
-7. **ssGSEA 内存溢出** → 大规模表达矩阵 + 大基因集库时 ssGSEA 可能 OOM。建议先用小基因集测试，或分批运行。
-8. **自定义 GMT 格式错误** → GMT 要求 tab 分隔，每行为 `通路名\t描述\t基因1\t基因2...`。不要有额外空行或 BOM 字符。
+1. **Using the whole genome as the ORA background** → the background should only
+   be expressed genes. A whole-genome background inflates false positives.
+   Always extract the expressed gene set from the counts matrix.
+2. **High gene ID mapping loss** → BLAST mapping of non-model organisms to proxy
+   species typically maps 40-70%. If the loss is too high, check the BLAST
+   e-value threshold (1e-5 recommended) or switch to eggNOG-mapper.
+3. **Duplicate genes in the GSEA ranked list** → prerank disallows duplicate
+   gene IDs; deduplicate before writing the .rnk file. Use polars
+   `.unique(subset=["gene_symbol"], keep="first")`.
+4. **Inappropriate gene set sizes** → too-small sets (<5 genes) lack statistical
+   power; too-large (>500) lack specificity. `min_size=15, max_size=500` are
+   reasonable defaults for GSEA.
+5. **ORA and GSEA results disagree** → this is normal. ORA is sensitive to
+   threshold choice; GSEA is more robust. Use both as complements, never rely on
+   a single method.
+6. **Wrong g:Profiler species parameter** → g:Profiler uses short names (e.g.
+   `drerio`, `dmel`, `celegans`), not NCBI taxonomy IDs. Check
+   `GProfiler().get_version_info()` for supported species.
+7. **ssGSEA out of memory** → large expression matrices + large gene set
+   libraries can OOM. Test with a small gene set first, or run in batches.
+8. **Malformed custom GMT** → GMT must be tab-separated with each line
+   `pathway_name\tdescription\tgene1\tgene2...`. No extra blank lines or BOM
+   characters.
 
 ## Verification Checklist
 
-### 数据准备
+### Data preparation
 
-- [ ] DE 结果表包含 gene_id、log2FC、padj 列
-- [ ] Gene ID 已映射到代理物种（非模式生物必须）
-- [ ] 背景基因集从表达基因构建（非全基因组）
-- [ ] GSEA 排序列表无重复 gene ID
-- [ ] 代理物种选择正确（硬骨鱼→zebrafish，甲壳类→Daphnia）
+- [ ] DE result table contains gene_id, log2FC, padj columns
+- [ ] Gene IDs mapped to proxy species (required for non-model organisms)
+- [ ] Background gene set built from expressed genes (not the whole genome)
+- [ ] GSEA ranked list has no duplicate gene IDs
+- [ ] Proxy species chosen correctly (teleost fish → zebrafish, crustaceans → Daphnia)
 
-### ORA 分析
+### ORA analysis
 
-- [ ] 显著通路数合理（通常 10-200 条，取决于 DE 基因数）
-- [ ] Adjusted P-value < 0.05 的通路生物学上可解释
-- [ ] 检查 Intersection_size / Query_size 比例，异常大或异常小需要排查
+- [ ] Significant pathway count reasonable (typically 10-200 depending on DE gene count)
+- [ ] Pathways with Adjusted P-value < 0.05 are biologically interpretable
+- [ ] Intersection_size / Query_size ratios checked for abnormally large or small values
 
-### GSEA 分析
+### GSEA analysis
 
-- [ ] NES（Normalized Enrichment Score）正负方向与生物学预期一致
-- [ ] FDR q-val < 0.25 的通路（GSEA 常用阈值）
-- [ ] Leading edge genes 是否包含已知关键基因
+- [ ] NES direction consistent with biological expectation
+- [ ] FDR q-val < 0.25 (common GSEA threshold)
+- [ ] Leading edge genes include known key genes
 
-### ssGSEA 分析
+### ssGSEA analysis
 
-- [ ] 通路活性矩阵维度正确（samples × pathways）
-- [ ] 处理组与对照组间已知差异通路确实有分值差异
-- [ ] 热图聚类与实验设计一致
+- [ ] Pathway activity matrix dimensions correct (samples × pathways)
+- [ ] Known differential pathways between treatment and control do show score differences
+- [ ] Heatmap clustering consistent with the experimental design
 
-### 映射与注释专项
+### Mapping and annotation specifics
 
-- [ ] 映射率记录在案（如"65% of query genes mapped to zebrafish"）
-- [ ] 使用了正确的 BUSCO/eggNOG lineage
-- [ ] 自定义 GMT 文件格式正确、基因名统一
-- [ ] 本地富集路径：gene2go/gene2pathway 注释已转换为 GMT，且 (GID, GO) 去重
-- [ ] 本地富集路径：背景基因集 = 表达基因（非全基因组）
+- [ ] Mapping rate recorded (e.g. "65% of query genes mapped to zebrafish")
+- [ ] Correct BUSCO/eggNOG lineage used
+- [ ] Custom GMT file format correct, gene names consistent
+- [ ] Local enrichment path: gene2go/gene2pathway converted to GMT, (GID, GO) deduplicated
+- [ ] Local enrichment path: background gene set = expressed genes (not the whole genome)

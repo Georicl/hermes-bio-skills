@@ -8,7 +8,7 @@ description: >
   Covers the full pipeline from all-vs-all protein alignment to publication-
   ready synteny plots.
 version: 1.0.0
-author: Yang Xiang
+author: Yang Xiang, Zhongduo Wang
 license: MIT
 metadata:
   hermes:
@@ -20,24 +20,25 @@ metadata:
 
 ## Overview
 
-比较基因组学技能，覆盖从蛋白质序列到直系同源推断、基因家族演化、共线性分析与全基因组
-复制检测的完整流程。
+Comparative genomics analysis covering the complete workflow from protein
+sequences to ortholog inference, gene family evolution, synteny analysis, and
+whole-genome duplication detection.
 
-| Step | 操作 | 工具 | 输出 |
+| Step | Operation | Tool | Output |
 |------|------|------|------|
-| 1 | All-vs-all 蛋白比对 | DIAMOND blastp | blastp 结果文件 |
-| 2 | 直系同源群推断 | OrthoFinder | Orthogroups + gene trees |
-| 3 | 基因家族演化 | CAFE | 扩张/收缩基因家族列表 |
-| 4 | 共线性检测 | MCScanX (Python) | collinear blocks |
-| 5 | 共线性可视化 | JCVI | dotplot / dual synteny plot |
-| 6 | WGD 检测 | wgd v2 / PAML | Ks 分布图 |
+| 1 | All-vs-all protein alignment | DIAMOND blastp | blastp result file |
+| 2 | Ortholog group inference | OrthoFinder | Orthogroups + gene trees |
+| 3 | Gene family evolution | CAFE | Expanded/contracted family list |
+| 4 | Synteny detection | MCScanX (Python) | collinear blocks |
+| 5 | Synteny visualization | JCVI | dotplot / dual synteny plot |
+| 6 | WGD detection | wgd v2 / PAML | Ks distribution plot |
 
-**核心场景：**
-- 多物种直系同源基因鉴定与功能转移注释
-- 基因家族在特定谱系中的扩张/收缩分析
-- 染色体级别的共线性/synteny 比较
-- 全基因组复制（WGD）事件的检测与定年
-- 基因重复模式（串联重复、片段重复、WGD 来源）分类
+**Core scenarios:**
+- Ortholog identification across species and functional annotation transfer
+- Gene family expansion/contraction analysis in specific lineages
+- Chromosome-level synteny/collinearity comparison
+- Whole-genome duplication (WGD) detection and dating
+- Classification of gene duplication modes (tandem, segmental, WGD)
 
 **Decision routing:**
 
@@ -51,21 +52,21 @@ metadata:
 
 ## When to Use
 
-- 需要鉴定多个物种间的直系同源基因（ortholog）和旁系同源基因（paralog）
-- 需要分析基因家族在特定演化谱系中的扩张与收缩
-- 需要进行基因组间的共线性（synteny/collinearity）检测与可视化
-- 需要检测全基因组复制（WGD）事件，通过 Ks 分布推断重复时间
-- 非模式物种仅有预测蛋白，需要引入多个参考物种进行有意义的比较
+- Identifying orthologs and paralogs across multiple species
+- Analyzing gene family expansion/contraction along specific lineages
+- Detecting and visualizing genome-wide synteny/collinearity
+- Detecting whole-genome duplication (WGD) events and dating duplications via Ks distributions
+- Non-model species with predicted proteins only, requiring reference species for meaningful comparison
 
-**不适用于：**
-- 单物种的基因注释与功能预测（使用 `biopython` skill）
-- 系统发育树构建与物种界定（使用 `phylogenetics` skill）
-- 基因组组装质量评估（使用 `busco-assessment` skill）
-- 大规模表格数据的处理与整合（使用 `polars` skill）
+**Not suitable for:**
+- Single-species gene annotation and function prediction (use the `biopython` skill)
+- Phylogenetic tree building and species delimitation (use the `phylogenetics` skill)
+- Genome assembly quality assessment (use the `busco-assessment` skill)
+- Large tabular data processing and integration (use the `polars` skill)
 
 ## Installation
 
-### Conda 环境（推荐）
+### Conda environment (recommended)
 
 ```bash
 mamba create -n comp-genomics -y \
@@ -80,10 +81,10 @@ mamba activate comp-genomics
 pip install jcvi
 ```
 
-> 所有核心依赖统一通过 bioconda + conda-forge 安装；仅 JCVI 使用 pip。
-> 避免在 conda 环境中混用 pip 安装其他包，防止依赖冲突。
+> All core dependencies are installed via bioconda + conda-forge; only JCVI uses pip.
+> Do not mix pip-installed packages into the conda environment to avoid dependency conflicts.
 
-### 关键工具验证
+### Key tool verification
 
 ```bash
 orthofinder --help        # OrthoFinder >= 2.5
@@ -93,18 +94,19 @@ python -m jcvi --help      # JCVI (MCScanX Python port)
 wgd --help                 # wgd v2 (可选，用于 Ks 分析)
 ```
 
-**注意事项：**
-- DIAMOND 比 NCBI blastp 快 500-20,000 倍，敏感度相当，大规模分析首选
-- CAFE 5 需要超度量树（ultrametric tree），可用 `r8s` 或 `treePL` 从 ML 树转换
-- JCVI 同时集成了 MCScanX 的 Python 实现，无需单独安装 C++ 版 MCScanX
-- wgd v2 用于 Ks 分布分析，可选安装：`pip install wgd`
+**Notes:**
+- DIAMOND is 500-20,000x faster than NCBI blastp with comparable sensitivity; preferred for large-scale analysis
+- CAFE 5 requires an ultrametric tree, convertible from an ML tree with `r8s` or `treePL`
+- JCVI bundles the Python implementation of MCScanX; no separate C++ MCScanX install needed
+- wgd v2 for Ks distribution analysis, optional install: `pip install wgd`
 
 ## Workflow
 
-### Step 1: All-vs-all 蛋白比对（DIAMOND）— 独立分析或 MCScanX 输入
+### Step 1: All-vs-all protein alignment (DIAMOND) — standalone analysis or MCScanX input
 
-进行独立的蛋白同源比对，用于后续 MCScanX 共线性分析。
-注意：OrthoFinder（Step 2）会在内部自动执行 all-vs-all 搜索，不需要外部 DIAMOND 输入。
+Run a standalone protein homology search for the subsequent MCScanX synteny
+analysis. Note: OrthoFinder (Step 2) performs the all-vs-all search internally
+and does not need an external DIAMOND input.
 
 ```python
 import subprocess
@@ -144,9 +146,10 @@ subprocess.run([
 print("All-vs-all DIAMOND blastp done")
 ```
 
-### Step 2: OrthoFinder 直系同源群推断
+### Step 2: OrthoFinder ortholog group inference
 
-OrthoFinder 自动完成：蛋白聚类 -> 基因树推断 -> 物种树推断 -> 基因重复定年。
+OrthoFinder automatically performs: protein clustering -> gene tree inference ->
+species tree inference -> gene duplication dating.
 
 ```python
 import subprocess
@@ -176,19 +179,19 @@ subprocess.run([
 # Orthogroups/Orthogroups.GeneCount.tsv -> 基因计数矩阵（CAFE 输入）
 ```
 
-**OrthoFinder 输出解读：**
+**OrthoFinder output interpretation:**
 
-| 输出文件 | 用途 |
-|----------|------|
-| `Orthogroups.tsv` | 直系同源群成员列表，用于功能注释转移 |
-| `Orthogroups.GeneCount.tsv` | 各物种在每个 OG 中的基因数，CAFE 的输入 |
-| `SpeciesTree_rooted.txt` | 推断的物种树，可用于 CAFE 分析 |
-| `Duplication_Events.tsv` | 每个重复事件的类型（WGD / 串联 / 散在） |
-| `Statistics_Overall.tsv` | 整体统计摘要（OG 数、单拷贝数等） |
+| Output file | Purpose |
+|-------------|---------|
+| `Orthogroups.tsv` | Ortholog group member lists, for functional annotation transfer |
+| `Orthogroups.GeneCount.tsv` | Per-species gene counts per OG, input for CAFE |
+| `SpeciesTree_rooted.txt` | Inferred species tree, usable for CAFE analysis |
+| `Duplication_Events.tsv` | Type of each duplication event (WGD / tandem / dispersed) |
+| `Statistics_Overall.tsv` | Overall statistics summary (OG count, single-copy count, etc.) |
 
-### Step 3: 基因家族扩张/收缩分析（CAFE）
+### Step 3: Gene family expansion/contraction analysis (CAFE)
 
-CAFE 需要两个输入：(1) 超度量树（ultrametric tree）；(2) 基因家族计数矩阵。
+CAFE needs two inputs: (1) an ultrametric tree; (2) a gene family count matrix.
 
 ```python
 import subprocess
@@ -265,15 +268,16 @@ subprocess.run([
 # cafe_results_family_results.txt -> 每个家族的演化方向
 ```
 
-**CAFE 结果解读：**
+**CAFE result interpretation:**
 
-- 关注 `rapid` 列标记为 `1` 的基因家族——这些是在特定谱系上显著扩张或收缩的家族
-- lambda 值代表基因家族的出生-死亡速率；值越大说明家族演化越剧烈
-- 多 lambda 模型（`-k 2`）可以区分快速 vs 慢速演化的家族类群
+- Focus on families with `rapid` = `1` — significantly expanded or contracted on specific lineages
+- lambda represents the family birth-death rate; larger values mean more dramatic family evolution
+- A multi-lambda model (`-k 2`) distinguishes fast- vs slow-evolving family classes
 
-### Step 4: 共线性检测（MCScanX via JCVI）
+### Step 4: Synteny detection (MCScanX via JCVI)
 
-JCVI 集成了 MCScanX 的 Python 实现，用于检测基因组间的共线性 block。
+JCVI bundles the Python implementation of MCScanX for detecting synteny blocks
+between genomes.
 
 ```python
 import subprocess
@@ -318,7 +322,7 @@ subprocess.run([
 print("Synteny detection complete")
 ```
 
-### Step 5: 共线性可视化（JCVI）
+### Step 5: Synteny visualization (JCVI)
 
 ```python
 import subprocess
@@ -373,9 +377,10 @@ subprocess.run([
 ], check=True)
 ```
 
-### Step 6: WGD 检测 -- Ks 分布分析
+### Step 6: WGD detection -- Ks distribution analysis
 
-Ks（同义替换率）分布可揭示古代 WGD 事件。Ks 峰值对应重复事件的时间。
+The Ks (synonymous substitution rate) distribution reveals ancient WGD events.
+Ks peaks correspond to the timing of duplication events.
 
 ```python
 import subprocess
@@ -409,49 +414,55 @@ subprocess.run([
 ], check=True)
 ```
 
-**Ks 分布解读：**
-- Ks < 0.5：近期重复事件（可能为串联重复或近期 WGD）
-- Ks 0.5 - 2.0：中等年龄的重复事件
-- Ks > 2.0：古老重复事件，同义位点可能已饱和
-- 明显峰值通常对应 WGD 事件；连续分布无明显峰值则无近期 WGD
-- 不同物种间比较时注意分子钟速率差异
+**Ks distribution interpretation:**
+- Ks < 0.5: recent duplication events (possibly tandem duplication or recent WGD)
+- Ks 0.5 - 2.0: medium-aged duplication events
+- Ks > 2.0: ancient duplications; synonymous sites may be saturated
+- A clear peak usually corresponds to a WGD event; a continuous distribution without peaks suggests no recent WGD
+- Mind molecular clock rate differences when comparing species
 
 ## Common Pitfalls
 
-1. **蛋白序列 ID 不一致** -> OrthoFinder 和 MCScanX 要求 FASTA header 中的 ID
-   与 GFF/BED 中的基因 ID 完全匹配；提前统一 ID 命名，去除版本后缀（如 `.1`）
+1. **Inconsistent protein sequence IDs** -> OrthoFinder and MCScanX require FASTA
+   header IDs to exactly match gene IDs in the GFF/BED; unify ID naming in
+   advance and strip version suffixes (e.g. `.1`)
 
-2. **DIAMOND 比对过于宽松** -> `--max-target-seqs` 设太低会丢失有效 hit，OrthoFinder
-   推荐 >= 500；`--evalue` 设太严格（如 1e-20）可能过滤掉远缘 ortholog
+2. **DIAMOND alignment too permissive** -> a too-low `--max-target-seqs` loses
+   valid hits; OrthoFinder recommends >= 500; a too-strict `--evalue` (e.g.
+   1e-20) may filter out distant orthologs
 
-3. **CAFE 输入树不是超度量树** -> 必须使用 r8s 或 treePL 将 ML 树转为 ultrametric；
-   非超度量树会导致 CAFE 运行失败或结果不可靠
+3. **CAFE input tree is not ultrametric** -> must convert the ML tree with r8s
+   or treePL; a non-ultrametric tree fails or gives unreliable CAFE results
 
-4. **CAFE 基因家族计数包含过大/过小家族** -> 过滤掉基因数 > 100 的超大家族（可能为
-   注释错误）和总基因数 < 10 的家族（统计信号不足）
+4. **CAFE family counts contain overly large/small families** -> filter out
+   families with > 100 genes (possibly annotation errors) and families with
+   < 10 total genes (insufficient statistical signal)
 
-5. **MCScanX 共线性 anchor 数过少** -> 可能是 GFF 中基因顺序不正确，或 last 比对
-   的 `--cscore` 阈值太严；尝试降低 `--cscore` 到 0.7
+5. **Too few MCScanX synteny anchors** -> possibly wrong gene order in the GFF,
+   or the `--cscore` threshold of the last alignment is too strict; try
+   lowering `--cscore` to 0.7
 
-6. **JCVI dotplot 染色体名不匹配** -> `.bed` 文件中的 seqid 必须与 `.anchors` 中
-   的一致；常见问题：`Chr1` vs `chr1` vs `1`
+6. **JCVI dotplot chromosome name mismatch** -> seqids in the `.bed` files must
+   match those in `.anchors`; a common issue: `Chr1` vs `chr1` vs `1`
 
-7. **Ks 分布出现多峰但无法解释** -> 串联重复和 WGD 来源的 paralog 混合导致多峰；
-   使用 `wgd` 的 `--one_v_one` 参数或按重复类型分开分析
+7. **Multi-peak Ks distribution that cannot be explained** -> mixing paralogs
+   from tandem duplication and WGD sources produces multiple peaks; use wgd's
+   `--one_v_one` or analyze by duplication type
 
-8. **非模式物种缺少参考基因组** -> 仅有预测蛋白时，应引入 2-3 个近缘模式物种作为
-   参考（如虾类研究加入 Daphnia + Drosophila + Tribolium），否则 orthogroup 推断
-   和 synteny 分析缺乏锚点
+8. **Non-model species lacking a reference genome** -> with predicted proteins
+   only, include 2-3 closely related model species as references (e.g. Daphnia +
+   Drosophila + Tribolium for shrimp studies), otherwise orthogroup inference
+   and synteny analysis lack anchors
 
 ## Verification Checklist
 
-- [ ] All-vs-all DIAMOND blastp 完成，输出文件大小合理（非空且 > 1 MB）
-- [ ] OrthoFinder 运行完毕，`Orthogroups.tsv` 中 orthogroup 数量合理（通常数千个）
-- [ ] OrthoFinder 的 `Statistics_Overall.tsv` 中单拷贝 orthogroup 比例 > 50%
-- [ ] 物种树（`SpeciesTree_rooted.txt`）拓扑与已知分类关系一致
-- [ ] CAFE 输入为超度量树（叶节点到根等距）
-- [ ] CAFE 输出的显著扩张/收缩家族已按 p-value < 0.05 筛选
-- [ ] MCScanX 的 `.anchors` 文件包含足够数量的共线性 anchor（通常 > 1000）
-- [ ] JCVI dotplot 图中对角线共线性信号清晰可见
-- [ ] Ks 分布图已生成，峰值位置与文献中已知的 WGD 事件对照一致
-- [ ] 所有输出文件（PDF/TXT/TSV）已保存且可正常打开
+- [ ] All-vs-all DIAMOND blastp complete, output file size reasonable (non-empty and > 1 MB)
+- [ ] OrthoFinder finished; orthogroup count in `Orthogroups.tsv` reasonable (usually several thousand)
+- [ ] Single-copy orthogroup proportion in `Statistics_Overall.tsv` > 50%
+- [ ] Species tree (`SpeciesTree_rooted.txt`) topology consistent with known taxonomy
+- [ ] CAFE input is an ultrametric tree (leaf-to-root equidistant)
+- [ ] CAFE significantly expanded/contracted families filtered by p-value < 0.05
+- [ ] MCScanX `.anchors` contains a sufficient number of synteny anchors (usually > 1000)
+- [ ] JCVI dotplot shows clear diagonal synteny signals
+- [ ] Ks distribution generated; peak positions consistent with known WGD events in the literature
+- [ ] All output files (PDF/TXT/TSV) saved and openable
